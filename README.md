@@ -13,7 +13,7 @@ Platformio клоны Arduino сборки [ёРадио Releases v0.9.693](http
 ## первая версия
 прототип (esp32 wrover e n8r8, esp32 s3 n18r8, дисплей ST7735, 1x энкодер, ЦАП pcm5102A, SD Card SDIO, IR, usb hub ugreen с внешним питанием, внешний аналоговый БП 5v 3A type-c)    
 <img width="768" height="1000" alt="image" src="https://github.com/user-attachments/assets/53e6ab9a-fe03-43cf-b16d-ada5649a0270" />      
-макетка - две планки bb-400
+макетка - две планки bb-400, на разделочной доске IKEA, фиксация держателями для зеркал))
 питание (важно) от внешнего бп через хаб - чтобы небьыло встречных +5v, итого в отладке 3 шнурка в один хаб (1 бп +1 usb com port +1 usb comm порт) и хаб в ноут
   
 xls pinout (/docs/dual core youradio Wrover_S3-pinout.xlsx)        
