@@ -220,7 +220,11 @@ public:
     void     setVUmeter() {};
     void     getVUlevel() {};
     uint16_t get_VUlevel(uint16_t dimension);
-    
+
+     // этап 8, шаг 3: VU-данные идут из BT-источника (playSample на core 1) —
+    // Audio::loop не должен их обнулять
+    volatile bool m_f_extVU = false;   
+
     bool     eofHeader;
     esp_err_t i2s_mclk_pin_select(const uint8_t pin);
     uint32_t inBufferFilled(); // returns the number of stored bytes in the inputbuffer

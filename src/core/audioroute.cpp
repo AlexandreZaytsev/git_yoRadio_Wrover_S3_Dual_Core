@@ -129,7 +129,14 @@ bool begin() {
 
 // Этап 8: после ребута BT-маршрут не автостартует (Wrover может быть
   // выключен) — предсказуемый fallback на RADIO, BT включается вручную.
-  if (s_source == AudioSource::BT) s_source = AudioSource::RADIO;
+ //if (s_source == AudioSource::BT) s_source = AudioSource::RADIO;
+ 
+ if (s_source == AudioSource::BT) {
+    // этап 8, шаг 3: после ребута BT не автостартует — возвращаемся не к радио
+    // вслепую, а к источнику сохранённого режима плеера (играли в SD — к SD)
+    s_source = (config.getMode() == PM_SDCARD) ? AudioSource::SD : AudioSource::RADIO;
+    if (!srcAllowed(s_source)) s_source = AudioSource::RADIO;
+  }
 
 
 

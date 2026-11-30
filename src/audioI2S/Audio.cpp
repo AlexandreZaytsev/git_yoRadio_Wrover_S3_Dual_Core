@@ -2527,7 +2527,10 @@ uint16_t Audio::get_VUlevel(uint16_t dimension){
 
 void Audio::loop() {
     if(!m_f_running) {
-      vuLeft=0; vuRight=0;
+//      vuLeft=0; vuRight=0;
+      // этап 8, шаг 3: в BT-режиме VU считает btPlaySample — не затирать
+      if(!m_f_extVU) { vuLeft=0; vuRight=0; }
+
       vTaskDelay(2);
       return;
     }

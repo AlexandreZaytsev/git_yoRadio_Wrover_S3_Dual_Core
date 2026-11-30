@@ -190,15 +190,29 @@ void resetPlayer(){
 #endif
 void Player::loop() {
   if(playerQueue==NULL) return;
+
+  // этап 8, шаг 4: в BT-режиме главная задача обслуживает авто-паузу по тишине
+  if (audioroute::source() == audioroute::AudioSource::BT) btsource::service();
   playerRequestParams_t requestP;
+
+
   if(xQueueReceive(playerQueue, &requestP, isRunning()?PL_QUEUE_TICKS:PL_QUEUE_TICKS_ST)){
     switch (requestP.type){
       //case PR_STOP: _stop(); break;
-		case PR_STOP: {
+/*
+      case PR_STOP: {
       // Этап 8, шаг 2: в BT-режиме PR_STOP глушит BT-источник, а не плеер
       if (audioroute::source() == audioroute::AudioSource::BT) { btsource::stop(); break; }
       _stop(); break;
     }
+*/
+		case PR_STOP: {
+      // Этап 8, шаг 5: в BT-режиме клик = пауза/продолжение (мягкая пауза,
+      // заголовок «STOPPED», будим повторным кликом) — как PR_TOGGLE
+      if (audioroute::source() == audioroute::AudioSource::BT) { btsource::toggle(); break; }
+      _stop(); break;
+    }
+
 
 
       case PR_PLAY: {
@@ -206,11 +220,22 @@ void Player::loop() {
           config.setLastStation((uint16_t)requestP.payload);
         }
 
+        /*
  			// Этап 8, шаг 2: выбор станции в BT-режиме = возврат к радио
         if (audioroute::source() == audioroute::AudioSource::BT) {
           audioroute::setSource(audioroute::AudioSource::RADIO);
           break;
         }
+        */
+        if (audioroute::source() == audioroute::AudioSource::BT) {
+          // этап 8, шаг 4: клик при авто-паузе — будим BT, а не уходим в радио
+          Serial.printf("[BTSRC] PR_PLAY: автопауза=%d\n", btsource::autoPaused());  // ← ДОБАВИТЬ (диагностика, потом уберём)
+
+          if (btsource::autoPaused()) { btsource::requestResume(); break; }
+          audioroute::setSource(audioroute::AudioSource::RADIO);
+          break;
+        }
+
 
 
         _play((uint16_t)abs(requestP.payload)); 
@@ -271,7 +296,13 @@ void Player::loop() {
     }
   }
   Audio::loop();
-  if(!isRunning() && _status==PLAYING) _stop(true);
+  //if(!isRunning() && _status==PLAYING) _stop(true);
+// этап 8, шаг 3: в BT-режиме плеер формально «играет», но поток идёт
+  // мимо Audio — не даём _stop() перетирать статус/TITLE/VU,
+  // выставленные btsource::start()
+  if(audioroute::source() != audioroute::AudioSource::BT && !isRunning() && _status==PLAYING) _stop(true);
+
+
   if(_volTimer){
     if((millis()-_volTicks)>3000){
       config.saveVolume();

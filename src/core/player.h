@@ -71,6 +71,8 @@ class Player: public Audio {
     // этап 8, шаг 2: проброс приватных методов Audio для BT-источника
     bool btPlaySample(int16_t sample[2]) { return Audio::playSample(sample); }
     void btSetSampleRate(uint32_t hz)    { Audio::setSampleRate(hz); }
+    // этап 8, шаг 3: BT-источник живёт мимо плеерной очереди — статус выставляет сам
+    void btSetStatus(plStatus_e s)       { _status = s; }
 
     void setOutputPins(bool isPlaying);
     void setResumeFilePos(uint32_t pos) { _resumeFilePos = pos; }

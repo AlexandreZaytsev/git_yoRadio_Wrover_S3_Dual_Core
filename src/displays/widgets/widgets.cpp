@@ -6,6 +6,7 @@
 #include "../../core/player.h"    //  for VU widget
 #include "../../core/network.h"   //  for Clock widget
 #include "../../core/config.h"
+#include "../../core/btsource.h"
 #include "../tools/l10n.h"
 #include "../tools/psframebuffer.h"
 
@@ -380,7 +381,12 @@ void VuWidget::_draw(){
   uint8_t L = (vulevel >> 8) & 0xFF;
   uint8_t R = vulevel & 0xFF;
   
-  bool played = player.isRunning();
+//  bool played = player.isRunning();
+
+  // этап 8, шаг 3: в BT-режиме VU кормит btPlaySample — метр считается «играющим»,
+  // пока живёт BT-источник; при паузе/останове тракта данные сами уйдут в ноль
+  bool played = player.isRunning() || btsource::running();
+
   if(played){
     measL=(L>=measL)?measL + _bands.fadespeed:L;
     measR=(R>=measR)?measR + _bands.fadespeed:R;
