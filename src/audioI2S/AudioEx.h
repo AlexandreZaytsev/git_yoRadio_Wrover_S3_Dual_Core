@@ -5,6 +5,10 @@
  *  Updated on: Aug 12,2022
  *      Author: Wolle (schreibfaul1)
  */
+/*
+DIN в setPinout передаётся безусловно — приёмная линия дуплекса
+*/
+
 
 //#define SDFATFS_USED  // activate for SdFat
 

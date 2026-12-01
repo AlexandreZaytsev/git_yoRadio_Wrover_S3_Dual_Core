@@ -113,7 +113,10 @@ void setup() {
     Serial.print("##[BOOT]#\tSD search\t");
   }
   config.initPlaylistMode();
+  
+  //автостарт источника после загрузки: audioroute::begin() по сохранённому режиму».)
   audioroute::begin();   // восстановить маршрут из конфига, сверить с реальностью (SD есть/нет)
+  
   netserver.begin();
   telnet.begin();
   initControls();
