@@ -38,6 +38,24 @@ Soft
 <!-- ======= даты «XX» и «(ранняя)» уточняются по git log --date=short;
      в каждую запись «Что» можно дописать «Коммит: a1b2c3d» ======= -->
 
+## Сборка прошивок: какая плата из какого каталога
+
+| Прошивка | Каталог | env | Плата | COM |
+|---|---|---|---|---|
+| ёрадио, основная | корень репозитория | `master_i2s_s3` | ESP32-S3 DevKitC-1 | COM3 |
+| BT-плечо (Wrover, A2DP sink + I2S-слейв) | `tests/04_wrover_slave_a2dp_ring` | `wrover_a2dp` | ESP32-Wrover | COM4 |
+
+- **S3**: из корня — `pio run -e master_i2s_s3 -t upload` (default_envs уже указывает
+  на неё, можно просто `pio run -t upload`); монитор — COM3.
+- **Wrover**: из каталога теста — `pio run -d tests\04_wrover_slave_a2dp_ring -t upload`;
+  монитор — `pio device monitor -d tests\04_wrover_slave_a2dp_ring` (COM4).
+- Логи с префиксами `[BTSRC]` (адаптация, паузы) и `[RING]` (счётчики) — в мониторе
+  S3 (COM3); Wrover (COM4) пишет свои A2DP-события. «Нет лога» = смотрите не в тот COM.
+- Исторические тесты этапов 1–7 — в `tests/01…04`, каждый со своим `platformio.ini`;
+  Wrover-env в корневом ini убраны 01.12.2026 — прошивка Wrover собирается только из теста 04.
+
+
+
 ### 2026-11-30 — Этап 8: BT-источник в основной прошивке (шаги 2–5)
 
 - шаг 2: перенос теста 04 в `src/core/btsource.cpp/.h` — кольцо 8192 кадров,
