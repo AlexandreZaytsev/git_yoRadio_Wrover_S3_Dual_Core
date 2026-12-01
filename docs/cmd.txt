@@ -1,0 +1,90 @@
+;сюда не смотри ))
+
+
+;Полезные команды PlatformIO:
+;bash (терминал)
+;pio run --target clean   # сбросить кеш
+;pio run                  # пересобрать
+
+;pio run -t upload        # Загрузка кода
+;pio run -t uploadfs      # Загрузка файлов в SPIFFS
+;pio run -t monitor       # Монитор порта
+;esptool erase_flash
+
+;git commit -m "Ваше сообщение об изменениях"
+;git add config_DevBoard_ESP32_S3-kit.ini
+
+;git pull --rebase origin main           #Хочешь оставить свои локальные коммиты поверх удалённых — rebase (обычно лучший вариант)
+;git config --global pull.rebase true    #Задай стратегию по умолчанию — после этого обычный pull из VS Code будет работать сам:
+;git reset --hard origin/main            #Локальные коммиты не нужны, GitHub — истина (осторожно, сотрёт локальные коммиты):
+
+;архив для релиза
+;git archive --format=zip --output=D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Wrover_S3_zip_release_version\yoRadio.vs-v1.0.0.zip --prefix=yoRadio.vs-v1.0.0/ v1.0.0 ':(exclude)hardware' ':(exclude)data_original'
+
+;PowerShell (не поддерживает &&): git add -A
+;git commit -m "..."
+
+;pio run -e master_i2s_s3 
+;pio run -e master_i2s_s3 -t upload
+
+;pio run -e slave_i2s_wrover
+;pio run -e slave_i2s_wrover -t upload
+
+;---------------------------------------------------------------------------------
+;dual core
+;pio run -e master_i2s_s3 -t monitor    # COM3 — здесь смотрим [RX]
+;pio run -e slave_i2s_wrover -t monitor # COM4 — здесь ищем "Slave TX sine started..."
+;
+
+;pio run -e slave_i2s_wrover -t upload
+;pio run -e slave_i2s_wrover -t monitor
+
+;два клона проекта из дома и с работы
+;перед началом работы — git pull
+;перед уходом — коммит и git push
+;например
+;git add platformio.ini
+;git commit -m "docs: напоминание в platformio.ini — два клона, pull перед работой, push после"
+;git push
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
