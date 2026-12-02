@@ -44,8 +44,7 @@ Soft
 |---|---|---|---|---|
 | ёрадио, основная | корень репозитория | `master_i2s_s3` | ESP32-S3 DevKitC-1 | COM3 |
 | BT-плечо (Wrover, A2DP sink + I2S-слейв) | `tests/04_wrover_slave_a2dp_ring` | `wrover_a2dp` | ESP32-Wrover | COM4 |
-| BT-плечо (Wrover, двухрежимное: A2DP sink+source) | `tests/06_wrover_dual_mode` | `wrover_dual` | ESP32-Wrover | COM4 |
-
+| BT-плечо (Wrover, двухрежимное: A2DP sink+source) — БОЕВАЯ | `tests/06_wrover_dual_mode` | `wrover_dual` | ESP32-Wrover | COM4 |
 
 - **S3**: из корня — `pio run -e master_i2s_s3 -t upload` (default_envs уже указывает
   на неё, можно просто `pio run -t upload`); монитор — COM3.
@@ -54,12 +53,15 @@ Soft
 - Логи с префиксами `[BTSRC]` (адаптация, паузы) и `[RING]` (счётчики) — в мониторе
   S3 (COM3); Wrover (COM4) пишет свои A2DP-события. «Нет лога» = смотрите не в тот COM.
 - Тесты этапов 1–8 — в `tests/01…04`, каждый со своим `platformio.ini`; Wrover-env
-  в корневом ini убраны 01.12.2026 — прошивка Wrover собирается из теста 04 (боевая)
-  или теста 05 (этап 9, A2DP source): `pio run -d tests\05_wrover_a2dp_source -t upload`;
-  монитор теста 05 — `pio device monitor -d tests\05_wrover_a2dp_source` (COM4).
+  в корневом ini убраны 01.12.2026 — боевая прошивка Wrover собирается из теста 06
+  (этап 9, двухрежимный SINK/SOURCE): `pio run -d tests\06_wrover_dual_mode -t upload`;
+  монитор теста 06 — `pio run -t monitor` из каталога `tests\06_wrover_dual_mode` (COM4).
 - Тест 05 (этап 9, начало): S3 шлёт тон 1000 Гц в шину (env `s3_tone_master`),
   Wrover читает его I2S_NUM_1 слейвом-RX и ретранслирует в BT-колонку Mifa_A20 —
   первый шаг маршрута «радио/SD → BT-колонка».
+- Тест 06 (этап 9, шаг 1) — боевой: Wrover двухрежимный (SINK/SOURCE),
+  переключение по UART от S3 рестартом, ASRC с засевом/регулятором/пересевом,
+  STAT-синхронизация флага. `pio run -d tests\06_wrover_dual_mode -t upload`.
 
 
 
@@ -81,7 +83,6 @@ Soft
   (после STAT-синхронизации тогл при включённом SOURCE честно выключает);
 - грабли: «slow stream, dropouts are possible» — плеер S3 про свой сетевой
   поток, не про BT-тракт; ♢♢♢ в логе Wrover — артефакт монитора.
-
 
 ### 2026-12-02 — Этап 9 (начало): тест 05, Wrover как A2DP source
 
@@ -536,7 +537,3 @@ git checkout -- src/a2dp/main_slave.cpp
 - После ребута источник возвращается на RADIO; BT включается вручную.
 - Диагностика: `[BTSRC] fill/ins/drop/lost/pauses` в Serial каждые 5 с;
   здоровый старт — `lost=0`, `fill` < 4096.
-
-- Тест 06 (этап 9, шаг 1) — боевой: Wrover двухрежимный (SINK/SOURCE),
-  переключение по UART от S3 рестартом, ASRC с засевом/регулятором/пересевом,
-  STAT-синхронизация флага. `pio run -d tests\06_wrover_dual_mode -t upload`.
