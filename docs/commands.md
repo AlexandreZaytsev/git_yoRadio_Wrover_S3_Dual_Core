@@ -88,3 +88,42 @@ cd tests\03_wrover_slave_a2dp_sink         # Wrover A2DP sink напрямую, 
 | `ERR BTOUT BUSY` | W -> S3 | переключение уже идёт |
 | `STAT` / `STAT MODE=SINK\|SRC CONN=0/1` | S3 -> W / W -> S3 | опрос состояния |
 | `EVT MODE=SRC/SINK` | W -> S3 | фактическая роль сменилась (вкл. после фолбэка) |
+
+
+## 6. Dev-цикл вебморды (загрузка файлов без перепрошивки)
+
+Файлы заливаются POST'ом на `/webboard`; обработчик пишет их в `/www/`
+(исключения — `wifi.csv` и `playlist.csv`, они в `/data/`):
+
+```powershell
+curl.exe -F "file=@routes.html" http://192.168.1.4/webboard
+curl.exe -F "file=@routes.js"   http://192.168.1.4/webboard
+```
+
+- обязательно `curl.exe` — голый `curl` в PowerShell это псевдоним
+  `Invoke-WebRequest`, с `-F` он не справится;
+- можно несколько файлов разом: `curl.exe -F "file=@a.html" -F "file=@b.js" http://IP/webboard`;
+- во время загрузки обработчик шлёт `PR_STOP` — плеер на секунду затихает, это норма;
+- проверка доставки: `http://IP/test.txt` — несжатый файл отдаётся напрямую
+  (plain-first), проверено 03.12.2026;
+- удаление файлов webboard не поддерживает; полная очистка — `?clearspiffs`
+  (стирает и wifi.csv/playlist.csv — осторожно).
+
+Проверено 03.12.2026: `test.txt` («plain-first ok») залит через `curl.exe`,
+открыт по `http://192.168.1.4/test.txt`.
+
+---
+
+## 7. Типовой цикл проверки: этап 9, шаг 2 (выполнен 03.12.2026, 7/7)
+
+1. Чистый бут → LOCAL, усилитель открыт, Wrover в SINK.
+2. IR «0» → `[UART] <- BTOUT 1` (COM4), `[MODE] SINK -> SOURCE`, ~5–8 с → `conn=1`,
+   Mifa играет, усилитель замьючен.
+3. Пауза (клик энкодера) в BT_OUT: колонка молчит; COM4 — `ins` замерли,
+   `fill` 600–2100 (кольцо живо).
+4. IR «0» обратно → `[MODE] SOURCE -> SINK`, размьют усилителя.
+5. Двойной клик (BT-источник) при BT_OUT → COM3: `[ROUTE] отказ: BT-приём и
+   BT-выдача одновременно невозможны`, ничего не переключилось.
+6. Reset Wrover вручную → COM3 `[WROVER] STAT MODE=SINK` → доталкивание ~70 мс.
+7. Двойной reset обеих плат → COM3 `applySinkNow` в begin() сразу шлёт BTOUT 1,
+   плюс `[ROUTE] reconcile: BTOUT -> 1 (try 1)`; звук в Mifa через ~21 с.

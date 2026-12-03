@@ -18,6 +18,8 @@
     #include "core/ampmute.h"
     setup():  ampMute.init(AMP_MUTE_GPIO);   // до раннего return в AP-режиме
     loop():   ampMute.loop();                // безусловно, вне зависимости от сети
+    hold(true) — форс-мьют на время BT_OUT
+
 
   Настройка в options.h:
     AMP_MUTE_GPIO          — пин ESP32, куда заведён вход MUTE усилителя
@@ -47,6 +49,8 @@ class AmpMute {
     // Пин переключается только по фронту состояния play/stop —
     // никаких digitalWrite на каждый проход цикла.
     void loop() {
+      if (_hold) return;                 // BT_OUT: усилитель замьючен принудительно
+  
       switch(_state) {
         case MUTED:                        // тишина: ждём старта воспроизведения
           if(player.isRunning()) { _state = WAIT_UNMUTE; _t = millis(); }
@@ -67,7 +71,23 @@ class AmpMute {
       else       { _apply(false); _state = MUTED; }
     }
 
+ // Оси «потребитель» (этап 9, шаг 2): форс-мьют, пока выбран BT_OUT.
+    // Внутренний усилитель глушится независимо от пауз/стопов источника.
+    void hold(bool on) {
+      if (on == _hold) return;
+      _hold = on;
+      if (on) {
+        _apply(false); _state = MUTED;
+      } else {
+        // отпустили — вернуться к обычному автомату по факту воспроизведения
+        if (player.isRunning()) { _state = WAIT_UNMUTE; _t = millis(); }
+        else                    { _apply(false); _state = MUTED; }
+      }
+    }
+
+
   private:
+      bool _hold = false;                    // форс-мьют маршрута BT_OUT
     // Запись состояния на пин с учётом полярности AMP_MUTE_ACTIVE_HIGH
     void _apply(bool unmute) {
 #ifdef AMP_MUTE_ACTIVE_HIGH

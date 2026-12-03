@@ -8,6 +8,7 @@
 #include "netserver.h"
 #include "../pluginsManager/pluginsManager.h"
 #include "audioroute.h"
+#include "wrlink.h"
 
 long encOldPosition  = 0;
 long enc2OldPosition  = 0;
@@ -309,7 +310,28 @@ void irLoop() {
                 break;
               }
             case IR_0: {
-                irNumber(0);
+        
+         if (display.mode() == NUMBERS) {
+            irNumber(0);
+        } else {
+            /*
+            // Этап 9, шаг 1: временный триггер BT_OUT — потом переедет
+            // на страницу маршрутов (двойной клик занят циклом источников)
+              Serial.println("[IR] 0 -> BTOUT toggle");
+            wrlink::sendBtout(!wrlink::btoutOn());
+        */
+
+// Этап 9, шаг 2: «0» = переключение потребителя LOCAL <-> BT_OUT
+                  audioroute::AudioSink want = (audioroute::sink() == audioroute::AudioSink::BT_A2DP)
+                                     ? audioroute::AudioSink::LOCAL : audioroute::AudioSink::BT_A2DP;
+                  if (audioroute::setSink(want)) {
+                    netserver.requestOnChange(MODE, 0);
+                  }
+
+
+            }
+                //        irNumber(0);
+
 /*
                 // Этап 8, шаг 2: «0» вне набора номера = переключение источника
                 if (display.mode() == NUMBERS) {

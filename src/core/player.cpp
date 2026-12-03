@@ -208,6 +208,7 @@ void Player::loop() {
 
   // этап 8, шаг 4: в BT-режиме главная задача обслуживает авто-паузу по тишине
   if (audioroute::source() == audioroute::AudioSource::BT) btsource::service();
+   audioroute::service();
   playerRequestParams_t requestP;
 
 

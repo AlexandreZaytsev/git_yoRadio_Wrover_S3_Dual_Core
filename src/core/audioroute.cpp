@@ -28,10 +28,16 @@
 #include "network.h"
 #include "btsource.h"
 
+#include "wrlink.h"
+#include "ampmute.h"
+
 namespace audioroute {
 
 static AudioSource s_source = AudioSource::RADIO;
 static AudioSink   s_sink   = AudioSink::LOCAL;
+static uint32_t s_lastTry = 0;   // reconcile: время последней попытки догнать Wrover
+static uint8_t  s_tries   = 0;   // reconcile: счётчик попыток (сбрасывается в setSink)
+
 
 /* ---------- (2) доступность источников/потребителей ---------- */
 
@@ -75,6 +81,7 @@ static bool srcAllowed(AudioSource s) {
   return false;
 }
 
+/*
 static bool sinkAllowed(AudioSink k) {
   switch (k) {
     case AudioSink::LOCAL:   return true;
@@ -82,6 +89,28 @@ static bool sinkAllowed(AudioSink k) {
   }
   return false;
 }
+*/
+static bool sinkAllowed(AudioSink k) {
+  switch (k) {
+    case AudioSink::LOCAL:   return true;
+    case AudioSink::BT_A2DP:
+      #if defined(I2S_DOUT) && I2S_DOUT != 255
+        return true;  // этап 9, шаг 2: BT-выдача через Wrover (тест 06)
+      #else
+        return false; // на этой сборке BT-выдачи нет
+      #endif
+  }
+  return false;
+}
+
+/* Валидация комбинаций: Wrover не может быть одновременно A2DP-приёмником
+   (источник BT для S3) и A2DP-передатчиком (потребитель BT_OUT). */
+static bool routeValid(AudioSource s, AudioSink k) {
+  return !(s == AudioSource::BT && k == AudioSink::BT_A2DP);
+}
+
+
+
 
 /* ---------- (4) единые точки останова и запуска ---------- */
 
@@ -113,24 +142,27 @@ static void startSource(AudioSource s) {
 
 /* ---------- (3) применение маршрута ---------- */
 
+/* Ось «потребитель»: тихая операция — пин mute + UART Wrover.
+   Поток источникa не трогаем: S3 продолжает кормить DOUT(45). */
+static void applySinkNow() {
+  bool btOut = (s_sink == AudioSink::BT_A2DP);
+  ampMute.hold(btOut);                    // внутренний усилитель замьючен на всё время BT_OUT
+  if (btOut  && !wrlink::btoutOn()) wrlink::sendBtout(true);
+  if (!btOut &&  wrlink::btoutOn()) wrlink::sendBtout(false);
+}
+
+
 static void applyRouteNow() {
-  // Хук потребителя: в single core sink всегда LOCAL, I2S-тракт
-  // поднят один раз в Player::init() — делать нечего.
-  // Dual core: здесь будет переинициализация I2S/TX на Wrover.
-  startSource(s_source);
+  applySinkNow();      // ось «потребитель»
+  startSource(s_source);  // ось «источник»
+
 }
 
 /* ---------- публичный API ---------- */
 
 bool begin() {
 
-
-
-
-  /* --- ТЕСТ: принудительный источник SD (убрать после отладки) --- */
-  //s_source = AudioSource::SD;
-
-
+  wrlink::init();    // UART к Wrover: канал нужен раньше любых маршрутов
   int s = config.store.audioSource;
   int k = config.store.audioSink;
   if (s >= 0 && s <= (int)AudioSource::BT)    s_source = (AudioSource)s;
@@ -142,14 +174,16 @@ bool begin() {
   // выключен) — предсказуемый fallback на RADIO, BT включается вручную.
  //if (s_source == AudioSource::BT) s_source = AudioSource::RADIO;
  
- if (s_source == AudioSource::BT) {
+  if (s_source == AudioSource::BT) {
     // этап 8, шаг 3: после ребута BT не автостартует — возвращаемся не к радио
     // вслепую, а к источнику сохранённого режима плеера (играли в SD — к SD)
     s_source = (config.getMode() == PM_SDCARD) ? AudioSource::SD : AudioSource::RADIO;
     if (!srcAllowed(s_source)) s_source = AudioSource::RADIO;
   }
 
-
+ // ось «потребитель»: применяем сохранённый выбор (пин mute + UART;
+  // если Wrover ещё не поднялся — догонит audioroute::service())
+  applySinkNow();
 
  // Режим плеера выравниваем с источником, но НЕ запускаем
   // воспроизведение — его сделает smartstart или первое нажатие.
@@ -172,6 +206,7 @@ bool begin() {
   return true;
 }
 
+/*
 bool setSource(AudioSource s) {
   if (!srcAllowed(s)) return false;
   if (s == s_source)  return true;
@@ -181,6 +216,23 @@ bool setSource(AudioSource s) {
   save();
   return true;
 }
+*/
+bool setSource(AudioSource s) {
+  if (!srcAllowed(s)) return false;
+  if (s == s_source)  return true;
+  if (!routeValid(s, s_sink)) {
+    Serial.println("[ROUTE] отказ: BT-приём и BT-выдача одновременно невозможны");
+    return false;
+  }
+  stopCurrent();          // останов ДО смены маршрута — декодер не дёргается
+  s_source = s;
+  applyRouteNow();
+  save();
+  return true;
+}
+
+
+
 
 bool nextSource() {
   for (uint8_t i = 1; i <= (uint8_t)AudioSource::BT; i++) {
@@ -190,6 +242,7 @@ bool nextSource() {
   return false;
 }
 
+/*
 bool setSink(AudioSink k) {
   if (!sinkAllowed(k)) return false;
   if (k == s_sink)     return true;
@@ -199,6 +252,26 @@ bool setSink(AudioSink k) {
   save();
   return true;
 }
+*/
+bool setSink(AudioSink k) {
+  if (!sinkAllowed(k)) return false;
+  if (k == s_sink)     return true;
+  if (!routeValid(s_source, k)) {
+    Serial.println("[ROUTE] отказ: BT-приём и BT-выдача одновременно невозможны");
+    return false;
+  }
+  s_sink = k;
+  s_tries = 0;            // новая цель — reconcile начинает заново с полного лимита
+
+  applySinkNow();         // тихо: пин + UART, источник продолжает играть
+  save();
+  return true;
+}
+
+
+
+
+
 
 bool nextSink() {
   for (uint8_t i = 1; i <= (uint8_t)AudioSink::BT_A2DP; i++) {
@@ -247,5 +320,25 @@ const char* sinkName() {
   }
   return "?";
 }
+
+/* Периодическая сверка с Wrover. Сценарии:
+   - S3 загрузился раньше Wrover, а в конфиге BT_OUT — команда потеряна;
+   - полный сброс питания: Wrover по RTC-умолчанию в SINK, конфиг ждёт BT_OUT.
+   Идём к цели конфига с ограничением попыток (30 с), потом сдаёмся —
+   по статистике Wrover поднимается за 3–5 с, десяти попыток с запасом. */
+void service() {
+  //static uint32_t lastTry = 0;
+  //static uint8_t  tries   = 0;
+  bool want = (s_sink == AudioSink::BT_A2DP);
+  if (wrlink::btoutOn() == want) return;   // всё честно — не дёргаем
+  if (s_tries >= 10) return;                 // сдались; следующий setSink сбросит
+  if (millis() - s_lastTry < 3000) return;
+  s_lastTry = millis();
+  s_tries++;
+  Serial.printf("[ROUTE] reconcile: BTOUT -> %d (try %d)\n", want, s_tries);
+  wrlink::sendBtout(want);
+}
+
+
 
 } // namespace audioroute
