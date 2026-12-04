@@ -106,6 +106,7 @@ class NetServer {
     bool resumePlay;
     char chunkedPathBuffer[40];
     char nsBuf[BUFLEN], nsBuf2[BUFLEN];
+    void applyPending();
   public:
     NetServer() {};
     bool begin(bool quiet=false);

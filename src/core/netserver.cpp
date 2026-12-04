@@ -53,6 +53,10 @@ void handleIndex(AsyncWebServerRequest * request);
 void handleNotFound(AsyncWebServerRequest * request);
 void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len);
 
+
+//алиса: отложенные команды — применяются ТОЛЬКО в главной задаче (main.cpp loop)
+static volatile int s_changeModePending = -1;
+
 bool  shouldReboot  = false;
 #ifdef MQTT_ROOT_TOPIC
 //Ticker mqttplaylistticker;
@@ -330,8 +334,9 @@ case SDPOS:         if (player.isRunning()) {
       case SDINIT:        sprintf (wsBuf, "{\"sdinit\": %d}", SDC_CS!=255); break;
       case GETPLAYERMODE: sprintf (wsBuf, "{\"playermode\": \"%s\"}", config.getMode()==PM_SDCARD?"modesd":"modeweb"); break;
       #ifdef USE_SD
-        case CHANGEMODE:    config.changeMode(config.newConfigMode); return; break;
-      #endif
+       // case CHANGEMODE:    config.changeMode(config.newConfigMode); return; break;
+          case CHANGEMODE: s_changeModePending = config.newConfigMode; break;
+       #endif
       default:          break;
     }
     if (strlen(wsBuf) > 0) {
@@ -352,6 +357,28 @@ volatile uint32_t g_audioSize = 0;
 volatile uint32_t g_audioTime = 0;
 volatile uint32_t g_audioDur  = 0;
 
+
+
+void NetServer::applyPending() {
+  if (s_routeSinkPending >= 0 || s_routeSrcPending >= 0) {
+    int sinkPending = s_routeSinkPending;  s_routeSinkPending = -1;
+    int srcPending  = s_routeSrcPending;   s_routeSrcPending  = -1;
+    if (sinkPending >= 0) {   // порядок: сначала потребитель, потом источник
+      audioroute::setSink(sinkPending ? audioroute::AudioSink::BT_A2DP
+                                      : audioroute::AudioSink::LOCAL);
+    }
+    if (srcPending >= 0) {
+      audioroute::setSource((audioroute::AudioSource)srcPending);
+    }
+    netserver.requestOnChange(ROUTE, 0);
+  }
+  if (s_changeModePending >= 0) {
+    int m = s_changeModePending;  s_changeModePending = -1;
+    config.changeMode(m);
+  }
+}
+
+
 void NetServer::loop() {
   if(network.status==SDREADY) return;
 /*
@@ -369,6 +396,7 @@ void NetServer::loop() {
     netserver.requestOnChange(ROUTE, 0);
   }
 */
+/*
 //алиса: применение команд маршрутов из главного лупа
   if (s_routeSinkPending >= 0 || s_routeSrcPending >= 0) {
     int sinkPending = s_routeSinkPending;  s_routeSinkPending = -1;
@@ -381,8 +409,8 @@ void NetServer::loop() {
       audioroute::setSource((audioroute::AudioSource)srcPending);
     }
     netserver.requestOnChange(ROUTE, 0);
- // }audioroute::setSource()
-
+  }  
+*/
 
 
   if (shouldReboot) {

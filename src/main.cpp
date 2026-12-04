@@ -139,8 +139,11 @@ void setup() {
 
 void loop() {
   ampMute.loop();          // мьют усилителя — по состоянию плеера
-  timekeeper.loop1();
-  telnet.loop();
+  
+    netserver.applyPending();   // маршруты и смена режима — только здесь, в главной задачеtimekeeper.loop1();
+ timekeeper.loop1();
+ 
+    telnet.loop();
   if (network.status == CONNECTED || network.status==SDREADY) {
     player.loop();
 

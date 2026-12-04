@@ -47,7 +47,8 @@
 ;git commit -m "docs: напоминание в platformio.ini — два клона, pull перед работой, push после"
 ;git push
 
-
+pio run -t upload
+pio device monitor --filter esp32_exception_decoder
 
 
 
