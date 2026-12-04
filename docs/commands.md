@@ -98,6 +98,12 @@ cd tests\03_wrover_slave_a2dp_sink         # Wrover A2DP sink напрямую, 
 ```powershell
 curl.exe -F "file=@routes.html" http://192.168.1.4/webboard
 curl.exe -F "file=@routes.js"   http://192.168.1.4/webboard
+
+
+curl.exe -F "routes.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\routes.html" http://192.168.1.4/webboard
+curl.exe -F "routes.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\routes.js"     http://192.168.1.4/webboard
+curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\script.js"     http://192.168.1.4/webboard
+
 ```
 
 - обязательно `curl.exe` — голый `curl` в PowerShell это псевдоним

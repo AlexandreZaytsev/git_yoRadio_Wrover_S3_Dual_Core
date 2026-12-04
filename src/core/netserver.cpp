@@ -14,6 +14,7 @@
 #include "timekeeper.h"
 #include "../displays/dspcore.h"
 #include "../displays/widgets/widgetsconfig.h" //BitrateFormat
+#include "audioroute.h"
 
 #if DSP_MODEL==DSP_DUMMY
 #define DUMMYDISPLAY
@@ -236,6 +237,7 @@ void NetServer::processQueue(){
           requestOnChange(BALANCE, clientId); 
           requestOnChange(BITRATE, clientId); 
           requestOnChange(MODE, clientId); 
+          requestOnChange(ROUTE, clientId);
           requestOnChange(SDINIT, clientId);
           requestOnChange(GETPLAYERMODE, clientId); 
           if (config.getMode()==PM_SDCARD) { requestOnChange(SDPOS, clientId); requestOnChange(SDLEN, clientId); requestOnChange(SDSNUFFLE, clientId); } 
@@ -298,16 +300,31 @@ void NetServer::processQueue(){
       case TITLE:         sprintf (wsBuf, "{\"payload\":[{\"id\":\"meta\", \"value\": \"%s\"}]}", config.station.title); telnet.printf("##CLI.META#: %s\n> ", config.station.title); break;
       case VOLUME:        sprintf (wsBuf, "{\"payload\":[{\"id\":\"volume\", \"value\": %d}]}", config.store.volume); telnet.printf("##CLI.VOL#: %d\n", config.store.volume); break;
       case NRSSI:         sprintf (wsBuf, "{\"payload\":[{\"id\":\"rssi\", \"value\": %d}, {\"id\":\"heap\", \"value\": %d}]}", rssi, (player.isRunning() && config.store.audioinfo)?(int)(100*player.inBufferFilled()/playerBufMax):0); /*rssi = 255;*/ break;
+/*
       case SDPOS:         sprintf (wsBuf, "{\"sdpos\": %lu,\"sdend\": %lu,\"sdtpos\": %lu,\"sdtend\": %lu}", 
                                   player.getFilePos(), 
                                   player.getFileSize(), 
                                   player.getAudioCurrentTime(), 
                                   player.getAudioFileDuration()); 
                                   break;
-      case SDLEN:         sprintf (wsBuf, "{\"sdmin\": %lu,\"sdmax\": %lu}", player.sd_min, player.sd_max); break;
+
+ */
+case SDPOS:         if (player.isRunning()) {
+                            sprintf (wsBuf, "{\"sdpos\": %lu,\"sdend\": %lu,\"sdtpos\": %lu,\"sdtend\": %lu}",
+                                      (unsigned long)g_audioPos,
+                                      (unsigned long)g_audioSize,
+                                      (unsigned long)g_audioTime,
+                                      (unsigned long)g_audioDur);
+                          } else {
+                            sprintf (wsBuf, "{\"sdpos\": 0,\"sdend\": 0,\"sdtpos\": 0,\"sdtend\": 0}");
+                          }
+                          break;
+
+     case SDLEN:         sprintf (wsBuf, "{\"sdmin\": %lu,\"sdmax\": %lu}", player.sd_min, player.sd_max); break;
       case SDSNUFFLE:     sprintf (wsBuf, "{\"snuffle\": %d}", config.store.sdsnuffle); break;
       case BITRATE:       sprintf (wsBuf, "{\"payload\":[{\"id\":\"bitrate\", \"value\": %d}, {\"id\":\"fmt\", \"value\": \"%s\"}]}", config.station.bitrate, getFormat(config.configFmt)); break;
       case MODE:          sprintf (wsBuf, "{\"payload\":[{\"id\":\"playerwrap\", \"value\": \"%s\"}]}", player.status() == PLAYING ? "playing" : "stopped"); telnet.info(); break;
+      case ROUTE:         sprintf (wsBuf, "{\"route\":{\"source\":%d,\"sink\":%d}}", (int)audioroute::source(), (int)audioroute::sink()); break;
       case EQUALIZER:     sprintf (wsBuf, "{\"payload\":[{\"id\":\"bass\", \"value\": %d}, {\"id\": \"middle\", \"value\": %d}, {\"id\": \"trebble\", \"value\": %d}]}", config.store.bass, config.store.middle, config.store.trebble); break;
       case BALANCE:       sprintf (wsBuf, "{\"payload\":[{\"id\": \"balance\", \"value\": %d}]}", config.store.balance); break;
       case SDINIT:        sprintf (wsBuf, "{\"sdinit\": %d}", SDC_CS!=255); break;
@@ -327,8 +344,47 @@ void NetServer::processQueue(){
   }
 }
 
+//алиса: маршруты — отложенное применение (этап 9, шаг 3)
+static volatile int s_routeSrcPending  = -1;  // -1 = нет, иначе индекс источника 0/1/2
+static volatile int s_routeSinkPending = -1;  // -1 = нет, иначе индекс потребителя 0/1
+volatile uint32_t g_audioPos  = 0;
+volatile uint32_t g_audioSize = 0;
+volatile uint32_t g_audioTime = 0;
+volatile uint32_t g_audioDur  = 0;
+
 void NetServer::loop() {
   if(network.status==SDREADY) return;
+/*
+//алиса: применение команд маршрутов из главного лупа
+  if (s_routeSinkPending >= 0 || s_routeSrcPending >= 0) {
+    if (s_routeSinkPending >= 0) {   // порядок: сначала потребитель, потом источник
+      audioroute::setSink(s_routeSinkPending ? audioroute::AudioSink::BT_A2DP
+                                             : audioroute::AudioSink::LOCAL);
+      s_routeSinkPending = -1;
+    }
+    if (s_routeSrcPending >= 0) {
+      audioroute::setSource((audioroute::AudioSource)s_routeSrcPending);
+      s_routeSrcPending = -1;
+    }
+    netserver.requestOnChange(ROUTE, 0);
+  }
+*/
+//алиса: применение команд маршрутов из главного лупа
+  if (s_routeSinkPending >= 0 || s_routeSrcPending >= 0) {
+    int sinkPending = s_routeSinkPending;  s_routeSinkPending = -1;
+    int srcPending  = s_routeSrcPending;   s_routeSrcPending  = -1;
+    if (sinkPending >= 0) {   // порядок: сначала потребитель, потом источник
+      audioroute::setSink(sinkPending ? audioroute::AudioSink::BT_A2DP
+                                      : audioroute::AudioSink::LOCAL);
+    }
+    if (srcPending >= 0) {
+      audioroute::setSource((audioroute::AudioSource)srcPending);
+    }
+    netserver.requestOnChange(ROUTE, 0);
+ // }audioroute::setSource()
+
+
+
   if (shouldReboot) {
     Serial.println("Rebooting...");
     delay(100);
@@ -391,6 +447,18 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         return;
       }
       
+      //алиса: маршруты аудио (этап 9, шаг 3)
+      if (strcmp(_wscmd, "getroute") == 0) {
+        char rbuf[96]; // локальный буфер: wsBuf занят очередью в другой задаче
+        sprintf(rbuf, "{\"route\":{\"source\":%d,\"sink\":%d}}", (int)audioroute::source(), (int)audioroute::sink());
+        websocket.text(clientId, rbuf);
+        return;
+      }
+      if (strcmp(_wscmd, "setsource") == 0) { s_routeSrcPending  = atoi(_wsval); return; }
+      if (strcmp(_wscmd, "setsink")   == 0) { s_routeSinkPending = atoi(_wsval); return; }
+
+
+
       if(cmd.exec(_wscmd, _wsval, clientId)){
         return;
       }

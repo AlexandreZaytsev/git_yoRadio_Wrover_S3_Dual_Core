@@ -312,6 +312,16 @@ void Player::loop() {
     }
   }
   Audio::loop();
+
+//алиса: кеш позиции файла для netserver — читаем в задаче аудио,
+  // чтобы сетевая задача не трогала файл (антипаника BTOUT)
+  if (m_f_running) {
+    g_audioPos  = getFilePos();
+    g_audioSize = getFileSize();
+    g_audioTime = getAudioCurrentTime();
+    g_audioDur  = getAudioFileDuration();
+  }
+
   //if(!isRunning() && _status==PLAYING) _stop(true);
 // этап 8, шаг 3: в BT-режиме плеер формально «играет», но поток идёт
   // мимо Audio — не даём _stop() перетирать статус/TITLE/VU,

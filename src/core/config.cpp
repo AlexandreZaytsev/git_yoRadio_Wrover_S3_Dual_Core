@@ -154,7 +154,8 @@ void Config::changeMode(int newmode){
   bool pir = player.isRunning();
   if(SDC_CS==255) return;
   if(getMode()==PM_SDCARD) {
-    sdResumePos = player.getFilePos();
+//    sdResumePos = player.getFilePos();
+      sdResumePos = g_audioPos;   // кеш обновляет Player::loop() в задаче аудио — безопасно из любого таска
   }
   if(network.status==SOFT_AP || display.mode()==LOST){
     saveValue(&store.play_mode, static_cast<uint8_t>(PM_SDCARD));
@@ -713,7 +714,7 @@ void Config::setTitle(const char* title) {
   strlcpy(config.station.title, title, BUFLEN);
   u8fix(config.station.title);
   netserver.requestOnChange(TITLE, 0);
-  netserver.loop();
+ // netserver.loop();
   display.putRequest(NEWTITLE);
 }
 

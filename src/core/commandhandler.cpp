@@ -23,8 +23,11 @@ bool CommandHandler::exec(const char *command, const char *value, uint8_t cid) {
   if (strEquals(command, "volm"))     { player.stepVol(false); return true; }
   if (strEquals(command, "volp"))     { player.stepVol(true); return true; }
 #ifdef USE_SD
-  if (strEquals(command, "mode"))     { config.changeMode(atoi(value)); return true; }
-#endif
+ // if (strEquals(command, "mode"))     { config.changeMode(atoi(value)); return true; }
+// стало (через очередь, как newmode):
+if (strEquals(command, "mode"))     { config.newConfigMode = atoi(value); netserver.requestOnChange(CHANGEMODE, cid); return true; }
+
+ #endif
   if (strEquals(command, "reset") && cid==0)    { config.reset(); return true; }
   if (strEquals(command, "ballance")) { config.setBalance(atoi(value)); return true; }
   if (strEquals(command, "playstation") || strEquals(command, "play")){ 

@@ -1,0 +1,38 @@
+<meta charset="utf-8">
+<h2>Маршруты аудио</h2>
+<p>Клик по клетке задает маршрут целиком: источник &times; потребитель.<br>
+Активная клетка подсвечена. Таблица обновляется каждые 2 секунды —
+изменения с пульта и энкодеров видны здесь тоже.</p>
+
+<style>
+  #routetable { border-collapse: collapse; margin: 12px auto; }
+  #routetable td, #routetable th { border: 1px solid var(--section-border, #888); padding: 8px 14px; text-align: center; }
+  #routetable th { color: var(--accent-color, #444); font-weight: bold; }
+  #routetable td.rcell { cursor: pointer; user-select: none; }
+  #routetable td.rcell:hover { background: var(--accent-light, #eee); }
+  #routetable td.rcell.active { background: var(--accent-dark, #c8b560); color: var(--main-bg-color, #fff); font-weight: bold; }
+  #routetable td.rcell.disabled { color: var(--secondary-text-color, #aaa); cursor: not-allowed; background: var(--main-bg-color, #fafafa); }
+  #routenote { min-height: 1.4em; text-align: center; color: var(--accent-color, #a33); }
+</style>
+
+<table id="routetable">
+  <tr>
+    <th>Потребитель \ Источник</th>
+    <th>Интернет-радио</th>
+    <th>SD-карта</th>
+    <th>Bluetooth-приём</th>
+  </tr>
+  <tr>
+    <th>Локально (ЦАП / усилитель)</th>
+    <td class="rcell" data-src="0" data-sink="0">радио × LOCAL</td>
+    <td class="rcell" data-src="1" data-sink="0">SD × LOCAL</td>
+    <td class="rcell" data-src="2" data-sink="0">BT × LOCAL</td>
+  </tr>
+  <tr>
+    <th>BT-колонка (BT_OUT)</th>
+    <td class="rcell" data-src="0" data-sink="1">радио × BT_OUT</td>
+    <td class="rcell" data-src="1" data-sink="1">SD × BT_OUT</td>
+    <td class="rcell disabled" data-src="2" data-sink="1">— невозможно —</td>
+  </tr>
+</table>
+<div id="routenote"></div>
