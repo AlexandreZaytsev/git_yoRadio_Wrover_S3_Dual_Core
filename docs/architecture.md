@@ -43,7 +43,7 @@ SD-КАРТА       --> Audio (декодер) --> тот же общий тра
 | `src/audioI2S/Audio.cpp` | дуплекс-I2S на одном контроллере: TX → ЦАП, RX → DIN; режим `MASTER \| TX \| RX` | Audio-библиотека |
 | `src/audioI2S/AudioEx.h` | пин-раскладка: DIN передаётся в `setPinout` безусловно | — |
 | `src/displays/widgets/widgets.cpp` | VU-метр: в BT-режиме уровень приходит от `btPlaySample`, `Audio::loop` VU не трогает (`m_f_extVU`) | главная задача |
-| `src/core/controls.cpp` | энкодер/кнопки: одинарный клик → `player.toggle()` → в BT-режиме шлёт `PR_STOP` при игре / `PR_PLAY` на паузе | очередь команд |
+| `src/core/controls.cpp` | энкодеры/кнопки/IR: ENC1 dbl → цикл источников; ENC2 dbl → `audioroute::setSink()` toggle потребителя (дубль IR «0»); одинарный клик → `player.toggle()` → в BT-режиме шлёт `PR_STOP` при игре / `PR_PLAY` на паузе | очередь команд |
 
 ---
 

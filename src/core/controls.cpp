@@ -623,10 +623,21 @@ void onBtnDoubleClick(int id) {
         break;
       }
     case EVT_BTNCENTER:
-    case EVT_ENCBTNB:
-    case EVT_ENC2BTNB: {
+    case EVT_ENCBTNB: {
         //display.putRequest(NEWMODE, display.mode() == PLAYER ? VOL : PLAYER);
+        // прежнее поведение ENC1: цикл источников RADIO -> SD -> BT
         onBtnClick(EVT_BTNMODE);
+        break;
+      }
+    case EVT_ENC2BTNB: {
+        // Этап 9, шаг 2: двойной клик ENC2 = переключение потребителя
+        // LOCAL <-> BT_OUT (дубль IR «0»). Mute при переключении берёт
+        // на себя ampmute::hold внутри setSink — здесь ничего не нужно.
+        audioroute::AudioSink want = (audioroute::sink() == audioroute::AudioSink::BT_A2DP)
+                           ? audioroute::AudioSink::LOCAL : audioroute::AudioSink::BT_A2DP;
+        if (audioroute::setSink(want)) {
+          netserver.requestOnChange(MODE, 0);
+        }        
         break;
       }
     case EVT_BTNRIGHT: {
