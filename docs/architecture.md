@@ -44,6 +44,7 @@ SD-КАРТА       --> Audio (декодер) --> тот же общий тра
 | `src/audioI2S/AudioEx.h` | пин-раскладка: DIN передаётся в `setPinout` безусловно | — |
 | `src/displays/widgets/widgets.cpp` | VU-метр: в BT-режиме уровень приходит от `btPlaySample`, `Audio::loop` VU не трогает (`m_f_extVU`) | главная задача |
 | `src/core/controls.cpp` | энкодеры/кнопки/IR: ENC1 dbl → цикл источников; ENC2 dbl → `audioroute::setSink()` toggle потребителя (дубль IR «0»); одинарный клик → `player.toggle()` → в BT-режиме шлёт `PR_STOP` при игре / `PR_PLAY` на паузе | очередь команд |
+| `netserver.cpp` | веб-сервер + ws; `applyPending()` — единственная точка применения маршрутов и смены режима. ВАЖНО: `NetServer::loop()` выполняется в задаче дисплея (DspTask, `NETSERVER_LOOP1` не определён) — из него НЕЛЬЗЯ трогать плеер: команды `setsource`/`setsink`/`mode`/`newmode` только складываются в pending-флаги, применяет их `netserver.applyPending()` из главного лупа (`main.cpp loop()`, до `player.loop()`) |
 
 ---
 
@@ -436,3 +437,11 @@ Git (выполнять из корня репозитория):
 | reconcile | периодическая сверка оси «потребитель» с фактической ролью Wrover, повтор BTOUT до 10 попыток × 3 с |
 | applySinkNow | тихое применение потребителя: hold усилителя + UART BTOUT, поток не прерывается |
 | hold(on) | форс-мьют усилителя поверх обычного автомата ampmute (активен всё время BT_OUT) |
+
+
+## Известные проблемы (04.12.2026)
+- Затыки MP3 с SD при включённом BT_OUT: шторм `INVALID_HUFFCODES/FRAMEHEADER`, не падает.
+  Подозреваемый: связка wrlink/EVT при активном BT_OUT. Отложено на этап 9 шаг 4 (A/B-тест SD×LOCAL vs SD×BT_OUT).
+- Двойные `[WROVER] EVT MODE=SRC` — reconcile дёргается чаще раза; косметика, отложено.
+- Перемешивание строк Serial между задачами — косметика.
+- Станция «Рашен радио» битая (redirect на domainname.de) — проблема потока, не прошивки.
