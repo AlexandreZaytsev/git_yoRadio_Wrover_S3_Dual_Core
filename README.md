@@ -26,7 +26,11 @@ PlatformIO-клоны Arduino-сборки [ёРадио Releases v0.9.693](http
 |---|---|---|---|---|
 | ёрадио, основная | корень репозитория | `master_i2s_s3` | ESP32-S3 DevKitC-1 | COM3 |
 | BT-плечо (Wrover, A2DP sink + I2S-слейв) | `tests/04_wrover_slave_a2dp_ring` | `wrover_a2dp` | ESP32-Wrover | COM4 |
-| BT-плечо (Wrover, двухрежимное: A2DP sink+source) — БОЕВАЯ | `tests/06_wrover_dual_mode` | `wrover_dual` | ESP32-Wrover | COM4 |
+| BT-плечо (Wrover, двухрежимное: A2DP sink+source) — БОЕВАЯ | `wrover-firmware` | `wrover_dual` | ESP32-Wrover | COM4 |
+| BT-плечо (архив: прародитель боевой, с 05.12.2026 не собирать) | `tests/06_wrover_dual_mode` | `wrover_dual` | ESP32-Wrover | COM4 |
+
+С 05.12.2026 боевая Wrover-прошивка живёт в подпроекте `wrover-firmware/`
+(выделена из теста 06; пути в ini — `../libs` и `../config`). Каталог теста 06 — архив.
 
 Полные команды сборки/прошивки/мониторов — в `commands.md`. Логи с префиксами
 `[BTSRC]` (адаптация, паузы) и `[RING]` (счётчики) — в мониторе S3 (COM3);
@@ -49,6 +53,15 @@ xls pinout (/docs/dual core youradio Wrover_S3-pinout.xlsx)
 <!-- ======= даты «XX» и «(ранняя)» уточняются по git log --date=short;
      в каждую запись «Что» можно дописать «Коммит: a1b2c3d» ======= -->
      
+### 2026-12-05 — Wrover-прошивка выделена в подпроект wrover-firmware
+- копия теста 06 → `wrover-firmware/` (src, platformio.ini, README);
+- пути в ini переведены на корневые каталоги: `lib_extra_dirs = ../libs`,
+  `-I../config`; сборка из нового места проверена;
+- тест 06 переведён в архив (не собирать: пути `../../` рассчитаны на tests/);
+- документация актуализирована: commands.md (раздел 2), architecture.md (§3, §10),
+  настоящая таблица сборки;
+- дефект маршрута BT × LOCAL закрыт (см. запись «Этап 9, шаг 1 — ЗАВЕРШЁН»).
+
 ### Этап 9, шаг 1 — ЗАВЕРШЁН (2026-12-05)
 Тест 06 (wrover_dual_mode) подтверждён как рабочий:
 - SINK: телефон -> кольцо -> I2S0 -> S3, звук есть, рестарт-переключение
@@ -70,6 +83,9 @@ xls pinout (/docs/dual core youradio Wrover_S3-pinout.xlsx)
 - СТАТУС: этап 9 НЕ закрыт — маршрут **BT × LOCAL не работает**: телефон не
   активирует `bt_yoradio_wrower` (Wrover, судя по всему, не в роли A2DP-sink
   в момент выбора маршрута). Расследование 05.12.2026, см. architecture.md §10.
+- 05.12.2026, РЕШЕНО: причина найдена — глобальный BluetoothA2DPSource в
+  dual-прошивке ломал SINK-роль; исправлено поздним созданием (new только
+  в SOURCE-ветке setup()). См. запись «Этап 9, шаг 1 — ЗАВЕРШЁН» и §10.
 
 ### 2026-12-04 — Этап 9, шаг 3 закрыт
 - этап начался с проблемы: затыки MP3 с SD при включённом BT_OUT — расследование

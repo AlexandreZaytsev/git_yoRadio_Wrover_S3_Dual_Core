@@ -5,10 +5,11 @@
 
 Порты: **COM3 = S3** (основная плата), **COM4 = Wrover** (BT-плечо).
 Порядок при включении: сначала S3 (мастер шины тянет такты), потом Wrover.
-Монитор выйти: Ctrl+С.
+Монитор выйти: Ctrl+].
 
-ВАЖНО (тест 06): объект BluetoothA2DPSource в Wrover-прошивке не делать глобальным —
-ломает SINK-роль. Только позднее создание: new в SOURCE-ветке setup().
+ВАЖНО (wrover-firmware): объект BluetoothA2DPSource в Wrover-прошивке не делать
+глобальным — ломает SINK-роль (телефон не видит устройство). Только позднее
+создание: new в SOURCE-ветке setup().
 
 ---
 
@@ -20,48 +21,44 @@ pio run -t upload        # собрать + прошить S3 (env master_i2s_s3
 pio device monitor       # лог S3: [RX] [WROVER] [BT] — COM3
 ```
 
-## 2. Тест 06 — Wrover два режима SINK/SOURCE (этап 9, шаг 1)
+## 2. Wrover-прошивка — БОЕВАЯ (`wrover-firmware/`, этап 9)
 
 ```powershell
-cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\06_wrover_dual_mode
-pio run -t upload        # собрать + прошить Wrover (env wrover_dual, COM4)
-pio device monitor       # лог Wrover: [MODE] [RING] [SRC] [BT] — COM4
+cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
+pio run -d wrover-firmware -t upload     # собрать + прошить Wrover (env wrover_dual, COM4)
+pio device monitor -d wrover-firmware    # лог Wrover: [MODE] [RING] [SRC] [BT] — COM4
 
-pio run -d tests\06_wrover_dual_mode -t clean
-pio run -d tests\06_wrover_dual_mode -t upload
-pio run -d tests\06_wrover_dual_mode -t monitor
+pio run -d wrover-firmware -t clean
+pio run -d wrover-firmware -t upload
+pio run -d wrover-firmware -t monitor
 
+# лог в файл:
+pio device monitor -d wrover-firmware --port COM4 2>&1 | Tee-Object -FilePath wrover.log
+```
 
-лог в файл
-cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\06_wrover_dual_mode
-pio device monitor 2>&1 | Tee-Object -FilePath wrover.log
+Пути в `wrover-firmware/platformio.ini` — на уровень вверх от подпроекта:
+`lib_extra_dirs = ../libs` (ESP32-A2DP 1.8.12 вендорена в `libs/`),
+`-I../config`.
 
-Останов: Ctrl+C в терминале, где крутится монитор — он завершится, запись в файл вместе с ним. (Если вдруг Ctrl+C не сработает — Ctrl+T, потом Ctrl+H покажет меню, оттуда выход тоже есть, но обычно хватает Ctrl+C.)
-
-
-боевой лог
-Как снять два лога одновременно
-VSCode-терминал один не даст, поэтому два окна PowerShell:
+Как снять два лога одновременно (Wrover + S3): VSCode-терминал один не даст,
+поэтому два окна PowerShell.
 
 Окно 1 (Wrover):
 
-powershell
-cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\06_wrover_dual_mode
-pio device monitor --port COM4 2>&1 | Tee-Object -FilePath wrover_test_06.txt
+```powershell
+cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
+pio device monitor -d wrover-firmware --port COM4 2>&1 | Tee-Object -FilePath wrover.log
+```
+
 Окно 2 (S3):
 
-powershell
+```powershell
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
 pio device monitor --port COM3 2>&1 | Tee-Object -FilePath s3_release.txt
-
 ```
 
-Одним заходом из корня, без cd:
-
-```powershell
-pio run -d tests\06_wrover_dual_mode -t upload
-pio device monitor -d tests\06_wrover_dual_mode
-```
+Останов монитора: Ctrl+C в терминале — он завершится, запись в файл вместе
+с ним.
 
 ## 3. Тест 05 — Wrover A2DP source + S3 тон (этап 9, изолированный)
 
@@ -95,14 +92,19 @@ cd tests\01_i2s_duplex\duplex_tone         # S3-мастер duplex-тон, COM3
 cd tests\01_i2s_duplex\wrover_siren_slave  # Wrover слейв-сирена, COM4
 cd tests\02_wrover_master_dac              # Wrover мастер -> ЦАП, COM4
 cd tests\03_wrover_slave_a2dp_sink         # Wrover A2DP sink напрямую, COM4
+cd tests\06_wrover_dual_mode               # двухрежимный Wrover (этап 9, шаг 1) — АРХИВ
 # в каждом каталоге: pio run -t upload  /  pio device monitor
 ```
+
+Внимание: тест 06 с 05.12.2026 не собирать — его пути (`../../libs`, `-I../../config`)
+рассчитаны на расположение внутри `tests/`, из корня они не работают.
+Боевой аналог — `wrover-firmware/` (раздел 2).
 
 ---
 
 ## 6. Типовой цикл проверки (этап 9: тогл IR «0»)
 
-1. Терминал 1: `cd ...\tests\06_wrover_dual_mode` → `pio device monitor` (COM4)
+1. Терминал 1: в корне репо → `pio device monitor -d wrover-firmware` (COM4)
 2. Терминал 2: в корне репо → `pio device monitor` (COM3)
 3. RESET на S3 → на COM3 ждём `[WRLINK] UART1 init (TX=17 RX=18), PING...` и `[WROVER] PONG`
 4. Кнопка «0» пульта → COM3: `[IR] 0 -> BTOUT toggle`, `[WRLINK] -> BTOUT 1`, `[WROVER] OK BTOUT 1`
