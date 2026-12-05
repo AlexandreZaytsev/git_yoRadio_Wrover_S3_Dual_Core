@@ -5,7 +5,10 @@
 
 Порты: **COM3 = S3** (основная плата), **COM4 = Wrover** (BT-плечо).
 Порядок при включении: сначала S3 (мастер шины тянет такты), потом Wrover.
-Монитор выйти: Ctrl+].
+Монитор выйти: Ctrl+С.
+
+ВАЖНО (тест 06): объект BluetoothA2DPSource в Wrover-прошивке не делать глобальным —
+ломает SINK-роль. Только позднее создание: new в SOURCE-ветке setup().
 
 ---
 
@@ -23,6 +26,34 @@ pio device monitor       # лог S3: [RX] [WROVER] [BT] — COM3
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\06_wrover_dual_mode
 pio run -t upload        # собрать + прошить Wrover (env wrover_dual, COM4)
 pio device monitor       # лог Wrover: [MODE] [RING] [SRC] [BT] — COM4
+
+pio run -d tests\06_wrover_dual_mode -t clean
+pio run -d tests\06_wrover_dual_mode -t upload
+pio run -d tests\06_wrover_dual_mode -t monitor
+
+
+лог в файл
+cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\06_wrover_dual_mode
+pio device monitor 2>&1 | Tee-Object -FilePath wrover.log
+
+Останов: Ctrl+C в терминале, где крутится монитор — он завершится, запись в файл вместе с ним. (Если вдруг Ctrl+C не сработает — Ctrl+T, потом Ctrl+H покажет меню, оттуда выход тоже есть, но обычно хватает Ctrl+C.)
+
+
+боевой лог
+Как снять два лога одновременно
+VSCode-терминал один не даст, поэтому два окна PowerShell:
+
+Окно 1 (Wrover):
+
+powershell
+cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\06_wrover_dual_mode
+pio device monitor --port COM4 2>&1 | Tee-Object -FilePath wrover_test_06.txt
+Окно 2 (S3):
+
+powershell
+cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
+pio device monitor --port COM3 2>&1 | Tee-Object -FilePath s3_release.txt
+
 ```
 
 Одним заходом из корня, без cd:
@@ -69,7 +100,7 @@ cd tests\03_wrover_slave_a2dp_sink         # Wrover A2DP sink напрямую, 
 
 ---
 
-## Типовой цикл проверки (этап 9)
+## 6. Типовой цикл проверки (этап 9: тогл IR «0»)
 
 1. Терминал 1: `cd ...\tests\06_wrover_dual_mode` → `pio device monitor` (COM4)
 2. Терминал 2: в корне репо → `pio device monitor` (COM3)
@@ -78,7 +109,7 @@ cd tests\03_wrover_slave_a2dp_sink         # Wrover A2DP sink напрямую, 
 5. COM4: `[UART] <- BTOUT 1`, `[MODE] SINK -> SOURCE`, через пару сек `EVT MODE=SRC` (на COM3)
 6. В колонке Mifa — радио. Повторное «0» — возврат в SINK.
 
-## Протокол UART v1 (S3 <-> Wrover, 115200, строки с \n)
+## 7. Протокол UART v1 (S3 <-> Wrover, 115200, строки с \n)
 
 | Сообщение | Откуда | Смысл |
 |---|---|---|
@@ -89,8 +120,33 @@ cd tests\03_wrover_slave_a2dp_sink         # Wrover A2DP sink напрямую, 
 | `STAT` / `STAT MODE=SINK\|SRC CONN=0/1` | S3 -> W / W -> S3 | опрос состояния |
 | `EVT MODE=SRC/SINK` | W -> S3 | фактическая роль сменилась (вкл. после фолбэка) |
 
+- Замечание к протоколу UART v1: Wrover шлёт `EVT MODE=SRC` дважды — при смене роли
+  (сразу после бута в SOURCE) и при фактическом подключении A2DP (момент `conn=1`).
+  Норма; для reconcile второе событие — лишнее подтверждение маршрута.
 
-## 6. Dev-цикл вебморды (загрузка файлов без перепрошивки)
+
+## 8. Жесты управления (сведено 04.12.2026; toggle ENC2 проверен в бою)
+
+| Жест | ENC1 | ENC2 |
+|---|---|---|
+| Поворот | громкость | список (радио/SD) |
+| Клик | старт/стоп | старт/стоп |
+| Двойной клик | цикл источников RADIO → SD → BT | **toggle LOCAL ↔ BT_OUT** (дубль IR «0») |
+| Долгое нажатие | режим списка | режим громкости |
+
+- В режимах (список, громкость) оба энкодера дублируют друг друга: если оба в
+  одном режиме — крутят одно и то же.
+- Пульт «0» — toggle потребителя (дубль жеста 2.3).
+- Вебморда — страница маршрутов (шаг 3, в работе).
+- Соглашение по жестам: короткие жесты — частые операции (зеркалятся на обоих
+  энкодерах), двойной клик — переключение оси маршрутизатора (ENC1 — ось
+  источников, ENC2 — ось потребителя), долгое нажатие — режимы.
+- Закладка: если потребителей станет больше двух (SPDIF, второй приёмник),
+  жест 2.3 превратится в цикл по оси или откроет страницу маршрутов.
+
+---
+
+## 9. Dev-цикл вебморды (загрузка файлов без перепрошивки)
 
 Файлы заливаются POST'ом на `/webboard`; обработчик пишет их в `/www/`
 (исключения — `wifi.csv` и `playlist.csv`, они в `/data/`):
@@ -120,7 +176,7 @@ curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRad
 
 ---
 
-## 7. Типовой цикл проверки: этап 9, шаг 2 (выполнен 03.12.2026, 7/7)
+## 10. Типовой цикл проверки: этап 9, шаг 2 (выполнен 03.12.2026, 7/7)
 
 1. Чистый бут → LOCAL, усилитель открыт, Wrover в SINK.
 2. IR «0» → `[UART] <- BTOUT 1` (COM4), `[MODE] SINK -> SOURCE`, ~5–8 с → `conn=1`,
@@ -136,30 +192,37 @@ curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRad
 
 ---
 
-## 8. Жесты управления (сведено 04.12.2026; toggle ENC2 проверен в бою)
-
-| Жест | ENC1 | ENC2 |
-|---|---|---|
-| Поворот | громкость | список (радио/SD) |
-| Клик | старт/стоп | старт/стоп |
-| Двойной клик | цикл источников RADIO → SD → BT | **toggle LOCAL ↔ BT_OUT** (дубль IR «0») |
-| Долгое нажатие | режим списка | режим громкости |
-
-- В режимах (список, громкость) оба энкодера дублируют друг друга: если оба в
-  одном режиме — крутят одно и то же.
-- Пульт «0» — toggle потребителя (дубль жеста 2.3).
-- Вебморда — страница маршрутов (шаг 3, в работе).
-- Соглашение по жестам: короткие жесты — частые операции (зеркалятся на обоих
-  энкодерах), двойной клик — переключение оси маршрутизатора (ENC1 — ось
-  источников, ENC2 — ось потребителя), долгое нажатие — режимы.
-- Замечание к протоколу UART v1: Wrover шлёт `EVT MODE=SRC` дважды — при
-  смене роли (сразу после бута в SOURCE) и при фактическом подключении A2DP
-  (момент `conn=1`). Норма; для reconcile второе событие — лишнее
-  подтверждение маршрута.
-- Закладка: если потребителей станет больше двух (SPDIF, второй приёмник),
-  жест 2.3 превратится в цикл по оси или откроет страницу маршрутов.
 
 
+## 11. Git-конвейер (два клона: дом и работа)
+
+Выполнять из корня репозитория:
+
+```powershell
+git add <файлы>          # staging; пути — от корня, не от подкаталога
+git commit -m "..."      # коммит
+git push origin main     # выложить
+```
+
+Конвейер: перед началом работы — `git pull`; перед уходом — коммит и `git push`;
+изменения «не видятся»? проверить `git status` из корня.
+
+Разрешение конфликтов при pull:
+
+```powershell
+git pull --rebase origin main        # свои коммиты поверх удалённых (обычно лучший вариант)
+git config --global pull.rebase true # rebase стратегией по умолчанию — обычный pull из VS Code работает сам
+git reset --hard origin/main         # локальные коммиты не нужны, GitHub — истина (осторожно: сотрёт их)
+```
+
+Архив для релиза (PowerShell, одна строка):
+
+```powershell
+git archive --format=zip --output=<путь>\yoRadio.vs-v1.0.0.zip --prefix=yoRadio.vs-v1.0.0/ v1.0.0 ':(exclude)hardware' ':(exclude)data_original'
+```
+## 12. Диагностика паник и «поздних» падений
 
 Монитор с декодером паник: `pio device monitor --filter esp32_exception_decoder`
-Тест этапа 9 шаг 3 (маршруты): SD играет → «радио × LOCAL» → пауза 15 с → «SD × BT_OUT» → пауза 15 с → 2–3 цикла; потом 3–5 мин покоя с открытой страницей (ловля «поздних» паник). MP3 error -2/-6/-9 в момент переключений — норма декодера.
+Тест этапа 9, шаг 3 (маршруты): SD играет → «радио × LOCAL» → пауза 15 с → «SD × BT_OUT» → пауза 15 с → 2–3 цикла; потом 3–5 мин покоя с открытой страницей (ловля «поздних» паник). MP3 error -2/-6/-9 в момент переключений — норма декодера.
+---
+
