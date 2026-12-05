@@ -18,6 +18,15 @@
 // по притоку до коннекта, автоподстраивается регулятором уровня кольца
 // (цель 2048) и мгновенно пересеивается при смене частоты станции
 // (2 окна подряд с отклонением >2%).
+
+// СТАТУС: РАБОЧИЙ (этап 9, шаг 1 завершён 2026-12-05).
+// Оба плеча подтверждены в бою с S3: SINK (телефон -> S3) и SOURCE
+// (S3 -> Mifa), рестарт-переключение BTOUT 1/0 — 5 циклов без крэшей.
+// ГЛАВНЫЙ РЕЗУЛЬТАТ: найден дефект — глобальный объект
+// BluetoothA2DPSource ломал SINK-роль (доказано бисекцией). Решение:
+// source создаётся через new только в SOURCE-ветке setup().
+// Детали и известные ограничения — в README теста.
+
 // ============================================================
 
 #include <Arduino.h>
@@ -25,6 +34,13 @@
 #include "BluetoothA2DPSink.h"
 #include "BluetoothA2DPSource.h"
 #include "options_slave_wrover.h"
+
+#include "esp_bt.h"
+#include "esp_bt_main.h"
+
+#include "esp_gap_bt_api.h"
+#include "esp_bt_device.h"
+
 // BCLK=26<-S3(38), LRC=25<-S3(39), DOUT=23->S3(47), DIN(22)<-S3 DOUT(45)
 
 #define I2S_PORT   I2S_NUM_0     // тракт к S3 — не трогаем
@@ -43,7 +59,7 @@ static volatile WMode mode = WM_SINK;
 static volatile bool srcConnected = false, sinkConnected = false;
 
 // ================= SINK-тракт (тест 04, без изменений) =================
-const uint32_t RING_FRAMES = 8192;   // 32 КБ (~186 мс)
+const uint32_t RING_FRAMES = 4096;   // было 8192  8192;   // 32 КБ (~186 мс)
 const uint32_t PREFILL    = 2048;
 const uint32_t LOW_INSERT = 512;
 const uint32_t HIGH_DROP  = 4096;
@@ -112,7 +128,7 @@ void readerTask(void*) {            // всегда живёт: вне SINK ко
 }
 
 // ================= SOURCE-тракт (тест 05 + ASRC) =================
-const uint32_t SRING_FRAMES = 8192;   // 32 КБ, ~186 мс
+const uint32_t SRING_FRAMES = 4096;  // было 8192   8192;   // 32 КБ, ~186 мс
 const uint32_t SRING_LOW    = 512;
 const uint32_t SRD_BLOCK    = 256;
 
@@ -133,7 +149,8 @@ static uint8_t s_rateAnom = 0;                  // подряд идущие а�
 static volatile bool s_firstConsume = false;  // первое потребление после коннекта — точка обрезки
 
 
-BluetoothA2DPSource a2dp_source;
+//BluetoothA2DPSource a2dp_source;   // убито бисекцией: душило sink
+static BluetoothA2DPSource* a2dp_source = nullptr;   // объект создаём только в SOURCE-режиме
 
 static inline uint32_t sfill() { return s_wr - s_rd; }
 
@@ -203,6 +220,7 @@ int32_t get_data_frames(Frame *frame, int32_t frame_count) {
 
 // ================= колбэки и драйверы I2S =================
 static void onSinkState(esp_a2d_connection_state_t st, void*) {
+  Serial.printf("[SINK] conn state=%d\n", (int)st);  
   if (st == ESP_A2D_CONNECTION_STATE_CONNECTED)    sinkConnected = true;
   if (st == ESP_A2D_CONNECTION_STATE_DISCONNECTED) {
     sinkConnected = false;
@@ -349,7 +367,12 @@ static void uartTask(void*) {
 void setup() {
   if (esp_reset_reason() == ESP_RST_POWERON) rtcMode = WM_SINK;  // питание появилось — стартуем в SINK
 
+   // rtcMode = WM_SOURCE;   // ВРЕМЕННО: тест SOURCE в изоляции, убрать после проверки
+
+
   Serial.begin(115200);
+    esp_log_level_set("*", ESP_LOG_DEBUG);
+
   delay(300);
   Serial1.begin(115200, SERIAL_8N1, UART_FROM_MASTER_RX, UART_TO_MASTER_TX);
 
@@ -360,21 +383,59 @@ void setup() {
   xTaskCreatePinnedToCore(writerTask, "i2sw", 4096, NULL, 5, NULL, 0); // от S3 — гейт
   xTaskCreatePinnedToCore(uartTask,   "uart", 3072, NULL, 4, NULL, 0);
 
+  //#if 0 // === БИСЕКЦИЯ A: SOURCE выключен (объект закомментирован выше) ===
   if (rtcMode == WM_SOURCE) {
     // рестарт-переключение: бут сразу в SOURCE, без промежуточного sink
     srcActive = true;
     srcConnected = false;
-    a2dp_source.set_on_connection_state_changed(onSrcState);
-    a2dp_source.set_auto_reconnect(true);
-    a2dp_source.start(SRC_BT_NAME, get_data_frames);
+
+    a2dp_source = new BluetoothA2DPSource();      // живёт только в этой роли
+
+    a2dp_source->set_on_connection_state_changed(onSrcState);
+    a2dp_source->set_auto_reconnect(true);
+    a2dp_source->start(SRC_BT_NAME, get_data_frames);
     mode = WM_SOURCE;
     Serial.println("[MODE] boot in SOURCE (RTC)");
     Serial1.println("EVT MODE=SRC");
-  } else {
+  } else 
+  //#endif
+  {
     a2dp_sink.set_stream_reader(pcm_reader, false);
     a2dp_sink.set_on_connection_state_changed(onSinkState);
     a2dp_sink.set_auto_reconnect(true, 20);
+
+    Serial.printf("[MEM] до BT: heap=%lu internal=%lu\n",
+                  ESP.getFreeHeap(),
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+
+
+    a2dp_sink.clean_last_connection();   // забыть старую пару: телефон её уже удалил,
+                                         // дозваниваться по мёртвому адресу больше нечего
+
     a2dp_sink.start(SINK_BT_NAME);
+
+
+     esp_err_t nm = esp_bt_dev_set_device_name(SINK_BT_NAME);
+    Serial.printf("[BT] set_name=%d (%s)\n", (int)nm, SINK_BT_NAME);
+    
+// решающий тест: вручную объявляем себя в эфире
+    esp_err_t sm = esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_GENERAL_DISCOVERABLE);
+    const uint8_t* a = esp_bt_dev_get_address();
+    if (a) {
+      Serial.printf("[BT] scan_mode=%d addr=%02x:%02x:%02x:%02x:%02x:%02x\n",
+                    (int)sm, ESP_BD_ADDR_HEX(a));
+    } else {
+      Serial.printf("[BT] scan_mode=%d addr=NULL (адрес ещё не назначен — это нормально сразу после start)\n", (int)sm);
+    }
+
+
+
+    Serial.printf("[MEM] после BT: heap=%lu internal=%lu ctrl=%d bluedroid=%d\n",
+                  ESP.getFreeHeap(),
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                  (int)esp_bt_controller_get_status(),
+                  (int)esp_bluedroid_get_status());
+
     mode = WM_SINK;
     Serial.println("[MODE] boot in SINK");
     Serial1.println("EVT MODE=SINK");   // S3 синхронизирует флаг btout
