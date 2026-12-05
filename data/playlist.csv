@@ -5,6 +5,9 @@ Piece of Your Heart (Record Mix)	https://radiorecord.hostingradio.ru/rr_main96.a
 Монте Карло	https://rmg.hostingradio.ru:80/megapolis-tenet96.aacp	0
 DFM	https://dfm.hostingradio.ru/dfm128.mp3	0
 Диполь ФМ Тюмень	http://icecast.sibinformburo.cdnvideo.ru:8000/dipolfm	0
+Дискотека 80х	http://pub0201.101.ru:80/stream/pro/aac/64/1	0
+Итало Диско	http://pub0201.101.ru:80/stream/pro/aac/64/161	0
+Modern Talking	http://pub0201.101.ru:80/stream/pro/aac/64/115	0
 Фэнтези Радио	http://fantasyradioru.no-ip.biz:8002/live	0
 Радио Фантастики	https://myradio24.org/55699	0
 Soma_Lush	http://ice5.somafm.com:80/lush-128-aac	0
@@ -29,7 +32,6 @@ Fantasy Italo Radio	http://italo.italo.nu:80/live	0
 Модель для сборки	http://softguru.su:8000/mds.mp3	0
 Model dlya sborki	http://mds-station.com:8000/mds	0
 Кино	http://pub0201.101.ru:80/stream/pro/aac/64/103	0
-Дискотека 80х	http://pub0201.101.ru:80/stream/pro/aac/64/1	0
 Sector_progr	http://89.223.45.5:8000/progressive-160	0
 Radio Paradise(aac128)	http://icy-3.radioparadise.com:80/aac-128	0
 Dancewave trance	http://stream.dancewave.online:8080/dance.mp3	0
@@ -70,7 +72,6 @@ Launge	http://pub0201.101.ru:80/stream/pro/aac/64/27	0
 Детские_Сказки	http://pub0201.101.ru:80/stream/pro/aac/64/222	0
 Детские песни	http://pub0201.101.ru:80/stream/pro/aac/64/93	0
 Японская музыка	http://pub0201.101.ru:80/stream/pro/aac/64/62	0
-Modern Talking	http://pub0201.101.ru:80/stream/pro/aac/64/115	0
 Пикник_Золотая Коллекция	http://pub0201.101.ru:80/stream/pro/aac/64/157	0
 ВИА	http://pub0201.101.ru:80/stream/pro/aac/64/36	0
 Рок Гитара	http://pub0201.101.ru:80/stream/pro/aac/64/70	0
@@ -91,7 +92,6 @@ Some_thetrip	http://ice5.somafm.com:80/thetrip-128-aac	0
 Птицы	http://streaming.radio.co:80/s5c5da6a36/listen	0
 Океан	http://streaming.radionomy.com:80/JamendoLounge?lang=ru	0
 Природа	http://klassikr.streamabc.net:80/klr-nature-mp3-128-2199748	0
-Итало Диско	http://pub0201.101.ru:80/stream/pro/aac/64/161	0
 Грааль	http://graalradio.com:8123/space	0
 Enigma	http://pub0201.101.ru:80/stream/pro/aac/64/175	0
 Премиум128	http://89.175.27.162:9000/premium128	0
@@ -259,5 +259,13 @@ PromoDJ FM - 186mph	http://radio.promodj.com:8000/186mph-192	0
 PromoDJ FM - Deep	http://radio.promodj.com:8000/deep-192	0
 PromoDJ FM - 300kmh	http://radio.promodj.com:8000/300kmh-192	0
 PromoDJ FM - Channel 5	http://radio.promodj.com:8000/channel5-192	0
-1	https://101.ru/radio/channel/129	0
-Сплин	 https://srv01.gpmradio.ru/stream/pro/aac/64/129	0
+1	http://djdron.ddns.net/	0
+Сплин	https://srv01.gpmradio.ru/stream/pro/aac/64/129	0
+Челентано	https://srv01.gpmradio.ru/stream/pro/aac/64/277	0
+Наше радио	https://nashe1.hostingradio.ru:80/nashe-128.mp3	0
+Юмор FM	http://pub0201.101.ru:8000/stream/air/aac/64/102	0
+Лучший РОК - радио онлайн	https://srv02.gpmradio.ru:8443/stream/personal/aacp/64/206345	0
+Spark in space	https://srv02.gpmradio.ru:8443/stream/personal/aacp/64/568311	0
+Space Radio	https://srv02.gpmradio.ru:8443/stream/personal/aacp/64/729306	0
+Умное Радио (радиоспектакли)	https://umnoe.amgradio.ru/umnoe.aacp	0
+rttdtr	http://radiorecord.hostingradio.ru/rmx96.aacp	0
