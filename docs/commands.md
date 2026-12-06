@@ -26,14 +26,18 @@ pio device monitor       # лог S3: [RX] [WROVER] [BT] — COM3
 ```powershell
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
 pio run -d wrover-firmware -t upload     # собрать + прошить Wrover (env wrover_dual, COM4)
-pio device monitor -d wrover-firmware    # лог Wrover: [MODE] [RING] [SRC] [BT] — COM4
 
 pio run -d wrover-firmware -t clean
 pio run -d wrover-firmware -t upload
-pio run -d wrover-firmware -t monitor
+
+# ВАЖНО (06.12.2026): МОНИТОР Wrover — только из каталога подпроекта (cd, без -d).
+# «pio device monitor -d wrover-firmware» из корня подсовывает монитору корневой
+# ini — env и декодер не те, лог получается «не тот».
+cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\wrover-firmware
+pio device monitor --port COM4    # лог Wrover: [MODE] [RING] [SRC] [BT] — COM4
 
 # лог в файл:
-pio device monitor -d wrover-firmware --port COM4 2>&1 | Tee-Object -FilePath wrover.log
+pio device monitor --port COM4 2>&1 | Tee-Object -FilePath ..\tests\Log\firmwareWroverLogCom4.txt
 ```
 
 Пути в `wrover-firmware/platformio.ini` — на уровень вверх от подпроекта:
@@ -46,19 +50,23 @@ pio device monitor -d wrover-firmware --port COM4 2>&1 | Tee-Object -FilePath wr
 Окно 1 (Wrover):
 
 ```powershell
-cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
-pio device monitor -d wrover-firmware --port COM4 2>&1 | Tee-Object -FilePath wrover.log
+cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\wrover-firmware
+pio device monitor --port COM4 2>&1 | Tee-Object -FilePath D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\Log\firmwareWroverLogCom4.txt
+
 ```
 
 Окно 2 (S3):
 
 ```powershell
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
-pio device monitor --port COM3 2>&1 | Tee-Object -FilePath s3_release.txt
+pio device monitor --port COM3 2>&1 | Tee-Object -FilePath D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\Log\firmwareS3LogCom3.txt
+
 ```
 
 Останов монитора: Ctrl+C в терминале — он завершится, запись в файл вместе
 с ним.
+
+Ctrl+T Ctrl+R — сброс платы без выхода из монитора
 
 ## 3. Тест 05 — Wrover A2DP source + S3 тон (этап 9, изолированный)
 
@@ -104,7 +112,7 @@ cd tests\06_wrover_dual_mode               # двухрежимный Wrover (э
 
 ## 6. Типовой цикл проверки (этап 9: тогл IR «0»)
 
-1. Терминал 1: в корне репо → `pio device monitor -d wrover-firmware` (COM4)
+1. Терминал 1: `cd wrover-firmware` → `pio device monitor --port COM4` (COM4)
 2. Терминал 2: в корне репо → `pio device monitor` (COM3)
 3. RESET на S3 → на COM3 ждём `[WRLINK] UART1 init (TX=17 RX=18), PING...` и `[WROVER] PONG`
 4. Кнопка «0» пульта → COM3: `[IR] 0 -> BTOUT toggle`, `[WRLINK] -> BTOUT 1`, `[WROVER] OK BTOUT 1`
@@ -133,12 +141,15 @@ cd tests\06_wrover_dual_mode               # двухрежимный Wrover (э
 |---|---|---|
 | Поворот | громкость | список (радио/SD) |
 | Клик | старт/стоп | старт/стоп |
-| Двойной клик | цикл источников RADIO → SD → BT | **toggle LOCAL ↔ BT_OUT** (дубль IR «0») |
+| Двойной клик | цикл источников: RADIO → SD → BT; при активном BT_OUT BT проскакивается (RADIO → SD → RADIO) | **toggle LOCAL ↔ BT_OUT** (дубль IR «0») |
 | Долгое нажатие | режим списка | режим громкости |
 
 - В режимах (список, громкость) оба энкодера дублируют друг друга: если оба в
   одном режиме — крутят одно и то же.
 - Пульт «0» — toggle потребителя (дубль жеста 2.3).
+- Чистые оси Р1 (06.12.2026): тогл BT_OUT НЕ трогает источник. Единственный
+  вынужденный случай: включение BT_OUT при активном BT-входе — источник тихо
+  возвращается на прежний (откат), иначе ось упирается в `[ROUTE] отказ`.
 - Вебморда — страница маршрутов (шаг 3, в работе).
 - Соглашение по жестам: короткие жесты — частые операции (зеркалятся на обоих
   энкодерах), двойной клик — переключение оси маршрутизатора (ENC1 — ось
@@ -191,6 +202,14 @@ curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRad
 6. Reset Wrover вручную → COM3 `[WROVER] STAT MODE=SINK` → доталкивание ~70 мс.
 7. Двойной reset обеих плат → COM3 `applySinkNow` в begin() сразу шлёт BTOUT 1,
    плюс `[ROUTE] reconcile: BTOUT -> 1 (try 1)`; звук в Mifa через ~21 с.
+
+## 10а. Итоговая валидация шага 2 (06.12.2026, чистые оси Р1) — 5/5
+
+1. Радио играет → IR «0» → радио идёт в Mifa, источник не дёргается (ноль `[ROUTE] отказ`).
+2. IR «0» обратно → радио вернулось в динамики.
+3. ENC1 dbl при BT_OUT: Radio → SD → Radio (BT проскакивается), «клетки» нет.
+4. Звуковой цикл закрыт: после возврата в SINK телефон дозвонился ~1,05 с, стрим шёл в общий тракт.
+5. 7 тоглов за сессию — ни одного крэша; reconcile — с первой попытки.
 
 ---
 
