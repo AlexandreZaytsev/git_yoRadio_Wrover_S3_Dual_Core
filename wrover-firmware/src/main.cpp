@@ -237,7 +237,8 @@ static void onSrcState(esp_a2d_connection_state_t st, void*) {
    s_acc = 0;
     float seed = s_rateSm / 44100.0f;           // факт притока известен до коннекта
     if (seed > 0.90f && seed < 1.20f) s_step = seed;
-    Serial1.println("EVT MODE=SRC");
+    // EVT MODE=SRC здесь не нужен: бут уже послал его, дубль был косметикой
+    //Serial1.println("EVT MODE=SRC");
   }
   if (st == ESP_A2D_CONNECTION_STATE_DISCONNECTED) {
     srcConnected = false;
@@ -371,7 +372,10 @@ void setup() {
 
 
   Serial.begin(115200);
-    esp_log_level_set("*", ESP_LOG_DEBUG);
+  
+  //работает только при CONFIG_LOG_MAXIMUM_LEVEL=4 в файле 
+  //C:\Users\zaytsev\.platformio\packages\framework-arduinoespressif32-esp32-libs\qio_qspi\include\sdkconfig.h 817 строка   
+  //esp_log_level_set("*", ESP_LOG_DEBUG);
 
   delay(300);
   Serial1.begin(115200, SERIAL_8N1, UART_FROM_MASTER_RX, UART_TO_MASTER_TX);
