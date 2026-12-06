@@ -377,6 +377,12 @@ void service() {
 
 bool running()    { return s_running; }
 bool active()     { return s_running && s_ring && s_ring->avail() > 0; }
+
+bool liveRecent(uint32_t ms) {
+  if (!s_running || !s_lastData) return false;
+  return (int32_t)(millis() - s_lastData) < (int32_t)ms;
+}
+
 bool autoPaused() { return s_paused; }          // любая пауза: ручная или авто
 
 void requestResume() {

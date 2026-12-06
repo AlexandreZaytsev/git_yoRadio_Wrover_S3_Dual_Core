@@ -18,6 +18,12 @@
    (3) тракт потребителя: хук, в single core пусто (dual core — этап 4)
    (4) останов/запуск: идиома resetPlayer() — resetQueue +
        PR_STOP + разовый player.loop()
+
+   Этап 9, шаг 2 — Р1, чистые оси: setSink() меняет ТОЛЬКО потребителя,
+   setSource() — только источник. Оси не тянут друг друга. Единственное
+   исключение — вынужденный случай в setSink(): включение BT_OUT при
+   активном BT-входе (комбинация запрещена валидатором) — тихий возврат
+   откат-источника, иначе ось потребителя упиралась бы в [ROUTE] отказ.
    ============================================================ */
 #include "audioroute.h"
 #include "options.h"
@@ -37,6 +43,11 @@ static AudioSource s_source = AudioSource::RADIO;
 static AudioSink   s_sink   = AudioSink::LOCAL;
 static uint32_t s_lastTry = 0;   // reconcile: время последней попытки догнать Wrover
 static uint8_t  s_tries   = 0;   // reconcile: счётчик попыток (сбрасывается в setSink)
+
+/* --- Этап 9, шаг 2 (Р1): откат-источник для вынужденного случая
+   BT_OUT при активном BT-входе (см. setSink). Грейс-механика A'
+   удалена: оси чистые, источник при тогле не трогается. --- */
+static AudioSource s_fallbackSrc = AudioSource::RADIO;
 
 
 /* ---------- (2) доступность источников/потребителей ---------- */
@@ -108,8 +119,6 @@ static bool sinkAllowed(AudioSink k) {
 static bool routeValid(AudioSource s, AudioSink k) {
   return !(s == AudioSource::BT && k == AudioSink::BT_A2DP);
 }
-
-
 
 
 /* ---------- (4) единые точки останова и запуска ---------- */
@@ -225,23 +234,24 @@ bool setSource(AudioSource s) {
     return false;
   }
   stopCurrent();          // останов ДО смены маршрута — декодер не дёргается
+  AudioSource prev = s_source;
   s_source = s;
+  if (s == AudioSource::BT) s_fallbackSrc = prev;  // Р1: куда откатываться из BT-входа
   applyRouteNow();
   save();
   return true;
 }
 
 
-
-
 bool nextSource() {
   for (uint8_t i = 1; i <= (uint8_t)AudioSource::BT; i++) {
     AudioSource s = (AudioSource)(((uint8_t)s_source + i) % ((uint8_t)AudioSource::BT + 1));
-    if (srcAllowed(s)) return setSource(s);
+    // в цикле пропускаем не только недоступные источники, но и запрещённые
+    // текущим маршрутом: BT при активном BT_OUT невалиден — его проскакиваем
+    if (srcAllowed(s) && routeValid(s, s_sink)) return setSource(s);
   }
   return false;
 }
-
 /*
 bool setSink(AudioSink k) {
   if (!sinkAllowed(k)) return false;
@@ -256,6 +266,18 @@ bool setSink(AudioSink k) {
 bool setSink(AudioSink k) {
   if (!sinkAllowed(k)) return false;
   if (k == s_sink)     return true;
+
+  /* Р1 — вынужденный случай: BT_OUT включается (LOCAL -> BT_A2DP) при
+     активном BT-входе — комбинация запрещена валидатором, тихо
+     возвращаем откат-источник. Единственное место, где ось потребителя
+     трогает источник: без этого ось упиралась бы в [ROUTE] отказ. */
+  if (k == AudioSink::BT_A2DP && s_source == AudioSource::BT) {
+    AudioSource back = srcAllowed(s_fallbackSrc) ? s_fallbackSrc : AudioSource::RADIO;
+    Serial.printf("[ROUTE] BT-выход: BT-вход несовместим — возврат на %s\n",
+                  back == AudioSource::SD ? "SD" : "Radio");
+    setSource(back);              // s_sink ещё LOCAL — routeValid пройдёт
+  }
+
   if (!routeValid(s_source, k)) {
     Serial.println("[ROUTE] отказ: BT-приём и BT-выдача одновременно невозможны");
     return false;
@@ -327,6 +349,7 @@ const char* sinkName() {
    Идём к цели конфига с ограничением попыток (30 с), потом сдаёмся —
    по статистике Wrover поднимается за 3–5 с, десяти попыток с запасом. */
 void service() {
+  // --- reconcile BT_OUT (как было) ---
   //static uint32_t lastTry = 0;
   //static uint8_t  tries   = 0;
   bool want = (s_sink == AudioSink::BT_A2DP);
@@ -342,3 +365,4 @@ void service() {
 
 
 } // namespace audioroute
+
