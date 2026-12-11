@@ -50,6 +50,8 @@ class Display {
     BitrateWidget *_fullbitrate;
     FillWidget *_metabackground, *_plbackground;
 
+    TextWidget *_srcbadge, *_btsink;   // этап 9, шаг 4: бейдж источника и индикатор BT_OUT
+
 //алиса
     FillWidget *_infobg;
     TextWidget *_infoTitle, *_infoSsid, *_infoIp, *_infoRssi, *_infoHeap;

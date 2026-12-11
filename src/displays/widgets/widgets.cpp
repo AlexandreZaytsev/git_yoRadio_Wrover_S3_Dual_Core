@@ -883,6 +883,7 @@ void BitrateWidget::_draw(){
     case BF_FLAC: dsp.print("FLC"); break;
     case BF_OGG:  dsp.print("OGG"); break;
     case BF_WAV:  dsp.print("WAV"); break;
+    case BF_SBC:  dsp.print("SBC"); break;
     default:                        break;
   }
 }

@@ -228,6 +228,19 @@ static void onSinkState(esp_a2d_connection_state_t st, void*) {
   }
 }
 
+// этап 9, шаг 4: AVRCP-метаданные -> UART (протокол v1, новые типы сообщений).
+// Шлём только TITLE/ARTIST, пустые и с переводами строк — нормализуем.
+static void onAvrcMeta(uint8_t id, const uint8_t *data) {
+  if (id != ESP_AVRC_MD_ATTR_TITLE && id != ESP_AVRC_MD_ATTR_ARTIST) return;
+  char buf[64];
+  strlcpy(buf, (const char*)data, sizeof(buf));
+  if (!buf[0]) return;                       // пустые строки телефонов не шлём
+  for (char *p = buf; *p; p++) if (*p == '\n' || *p == '\r') *p = ' ';
+  const char* tag = (id == ESP_AVRC_MD_ATTR_ARTIST) ? "ARTIST" : "TITLE";
+  Serial1.printf("META %s=%s\n", tag, buf);
+  Serial.printf("[BT] META %s=%s\n", tag, buf);
+}
+
 static void onSrcState(esp_a2d_connection_state_t st, void*) {
   if (st == ESP_A2D_CONNECTION_STATE_CONNECTED) {
     srcConnected = true;
@@ -407,6 +420,9 @@ void setup() {
     a2dp_sink.set_stream_reader(pcm_reader, false);
     a2dp_sink.set_on_connection_state_changed(onSinkState);
     a2dp_sink.set_auto_reconnect(true, 20);
+
+    a2dp_sink.set_avrc_metadata_attribute_mask(ESP_AVRC_MD_ATTR_TITLE | ESP_AVRC_MD_ATTR_ARTIST);
+    a2dp_sink.set_avrc_metadata_callback(onAvrcMeta);
 
     Serial.printf("[MEM] до BT: heap=%lu internal=%lu\n",
                   ESP.getFreeHeap(),

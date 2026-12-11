@@ -18,8 +18,14 @@
 #endif
 #define bootLogoTop     34
 
+/* этап 9, шаг 4: ширина бейджа источника RD/SD/BT (2 символа size2 + зазор) */
+#define SRCBADGE_W   28      // 2 символа size2 (24px) + зазор
+
 /* SROLLS  */                            /* {{ left, top, fontsize, align }, buffsize, uppercase, width, scrolldelay, scrolldelta, scrolltime } */
-const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_LEFT }, 140, true, MAX_WIDTH, 5000, 3, 30 };
+//const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_LEFT }, 140, true, MAX_WIDTH, 5000, 3, 30 };
+const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_LEFT }, 140, true, MAX_WIDTH-SRCBADGE_W, 5000, 3, 30 };
+
+
 const ScrollConfig title1Conf     PROGMEM = {{ TFT_FRAMEWDT, 26, 1, WA_LEFT }, 140, true, MAX_WIDTH-24, 5000, 3, 30 };
 const ScrollConfig title2Conf     PROGMEM = {{ TFT_FRAMEWDT, 36, 1, WA_LEFT }, 140, true, MAX_WIDTH-TITLE_FIX, 5000, 3, 30 };
 const ScrollConfig playlistConf   PROGMEM = {{ TFT_FRAMEWDT, 56, 1, WA_LEFT }, 140, true, MAX_WIDTH, 1000, 4, 30 };
@@ -66,5 +72,11 @@ const char        bitrateFmt[]    PROGMEM = "%d";
 const MoveConfig    clockMove     PROGMEM = { 14, 94, 0};
 const MoveConfig   weatherMove    PROGMEM = {TFT_FRAMEWDT, 48, MAX_WIDTH};
 const MoveConfig   weatherMoveVU  PROGMEM = { 34, 48, MAX_WIDTH-34+TFT_FRAMEWDT };
+
+/* этап 9, шаг 4: бейдж источника RD/SD/BT — правый край полосы станции */
+const WidgetConfig  srcbadgeConf PROGMEM = { TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_RIGHT };
+
+/* этап 9, шаг 4: индикатор потребителя BT_OUT в футере — справа, рядом с Wi-Fi */
+const WidgetConfig  btsinkConf  PROGMEM = { TFT_FRAMEWDT+14, 108, 1, WA_RIGHT };
 
 #endif

@@ -14,6 +14,9 @@
 #include "../displays/widgets/pages.h"
 #include "../displays/tools/l10n.h"
 
+#include "../core/audioroute.h"
+#include "../core/wrlink.h"
+
 Display display;
 #ifdef USE_NEXTION
 #include "../displays/nextion.h"
@@ -97,6 +100,8 @@ Display::~Display() {
   delete _title1;
   delete _title2;
   delete _plcurrent;
+  delete _srcbadge;
+  delete _btsink;
 }
 
 void Display::init() {
@@ -257,6 +262,12 @@ void Display::_buildPager(){
   if(_voltxt)   _footer->addWidget( _voltxt);
   if(_volip)    _footer->addWidget( _volip);
   if(_rssi)     _footer->addWidget( _rssi);
+
+   #ifndef HIDE_SINKIND
+    _btsink = new TextWidget(btsinkConf, 3, true, config.theme.rssi, config.theme.background);   // ← вставить
+    _footer->addWidget(_btsink);                                                                  // ← вставить
+  #endif
+
   if(_heapbar)  _footer->addWidget( _heapbar);
   
   if(_metabackground) pages[PG_PLAYER]->addWidget( _metabackground);
@@ -271,6 +282,10 @@ void Display::_buildPager(){
     _bitrate = new TextWidget(bitrateConf, 30, false, config.theme.bitrate, config.theme.background);
     pages[PG_PLAYER]->addWidget( _bitrate);
   #endif
+
+  _srcbadge = new TextWidget(srcbadgeConf, 4, true, config.theme.meta, config.theme.metabg);   // ← вставить
+  pages[PG_PLAYER]->addWidget(_srcbadge);                                                       // ← вставить
+
   if(_vuwidget) pages[PG_PLAYER]->addWidget( _vuwidget);
   pages[PG_PLAYER]->addWidget(_clock);
   pages[PG_SCREENSAVER]->addWidget(_clock);
@@ -414,6 +429,16 @@ void Display::_start() {
     nextion.start();
   #endif
   _buildPager();
+  if(_srcbadge) _srcbadge->setText(audioroute::srcLabel());   // ← вставить
+  if(_fullbitrate){
+    if (audioroute::source() == audioroute::AudioSource::BT) {
+      _fullbitrate->setBitrate(44);
+      _fullbitrate->setFormat(BF_SBC);
+    } else {
+      _fullbitrate->setBitrate(config.station.bitrate);   // 0 = пусто до данных декодера
+    }
+  }
+  if(_btsink)   _btsink->setText(wrlink::btoutOn() ? "BT" : "");  // ← вставить
   _mode = PLAYER;
   config.setTitle(LANG::const_PlReady);
   
@@ -665,6 +690,9 @@ void Display::loop() {
         case DRAWPLAYLIST: _drawPlaylist(); break;
         case DRAWVOL: _volume(); break;
         case DBITRATE: {
+            // в BT квадрат держит 44/SBC — битрейты доигрывающего декодера игнорируем
+            if (audioroute::source() == audioroute::AudioSource::BT) break;
+
             char buf[20]; 
             snprintf(buf, 20, bitrateFmt, config.station.bitrate); 
             if(_bitrate) { _bitrate->setText(config.station.bitrate==0?"":buf); } 
@@ -719,6 +747,23 @@ void Display::loop() {
           break;
         }
         case DSPRSSI: if(_rssi){ _setRSSI(request.payload); } if (_heapbar && config.store.audioinfo) _heapbar->setValue(player.isRunning()?player.inBufferFilled():0); break;
+//        case DSPSRC:  if(_srcbadge) _srcbadge->setText(audioroute::srcLabel()); break;               // ← вставить
+        case DSPSRC: {
+          if(_srcbadge) _srcbadge->setText(audioroute::srcLabel());
+          // этап 9, шаг 4: в BT квадратик показывает 44/SBC — тракт A2DP-SBC
+          // у Wrover фиксирован (44.1 кГц); в остальных режимах — как было
+          if(_fullbitrate){
+            if (audioroute::source() == audioroute::AudioSource::BT) {
+              _fullbitrate->setBitrate(44);
+              _fullbitrate->setFormat(BF_SBC);
+            } else {
+              _fullbitrate->setBitrate(config.station.bitrate);
+              _fullbitrate->setFormat(config.configFmt);
+            }
+          }
+          break;
+        }
+        case DSPSINK: if(_btsink)   _btsink->setText(wrlink::btoutOn() ? "BT" : ""); break;          // ← вставить
         case PSTART: _layoutChange(true);   break;
         case PSTOP:  _layoutChange(false);  break;
         case DSP_START: _start();  break;

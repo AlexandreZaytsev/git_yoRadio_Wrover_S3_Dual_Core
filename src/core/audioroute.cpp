@@ -36,6 +36,7 @@
 
 #include "wrlink.h"
 #include "ampmute.h"
+#include "display.h"
 
 namespace audioroute {
 
@@ -225,6 +226,14 @@ bool setSource(AudioSource s) {
   save();
   return true;
 }
+
+bool setSource(AudioSource s) {
+  if (!srcAllowed(s)) return false;
+  if (s == s_source)  return true;
+  if (!routeValid(s, s_sink)) {
+    Serial.println("[ROUTE] отказ: BT-приём и BT-выдача одновременно невозможны");
+    return false;
+  }
 */
 bool setSource(AudioSource s) {
   if (!srcAllowed(s)) return false;
@@ -233,15 +242,42 @@ bool setSource(AudioSource s) {
     Serial.println("[ROUTE] отказ: BT-приём и BT-выдача одновременно невозможны");
     return false;
   }
+
   stopCurrent();          // останов ДО смены маршрута — декодер не дёргается
   AudioSource prev = s_source;
   s_source = s;
   if (s == AudioSource::BT) s_fallbackSrc = prev;  // Р1: куда откатываться из BT-входа
+
+    // этап 9, шаг 4: чистка текста при любой смене источника.
+  // Старый текст (имя станции/трек) не должен доживать до прихода
+  // новых данных: радио пришлёт своё имя от changeMode, SD — от ID3,
+  // BT — от первого META. Для BT сразу ставим нейтральную подпись.
+  if (s != prev) {
+    config.station.name[0] = 0;
+    config.station.title[0] = 0;
+    if (s == AudioSource::BT)
+      strlcpy(config.station.name, "Bluetooth", sizeof(config.station.name));
+    display.putRequest(NEWSTATION);
+    display.putRequest(NEWTITLE);
+  }
+
+
+  display.putRequest(DSPSRC);
+
   applyRouteNow();
   save();
   return true;
 }
 
+
+const char* srcLabel() {
+  switch (s_source) {
+    case AudioSource::RADIO: return "RD";
+    case AudioSource::SD:    return "SD";
+    case AudioSource::BT:    return "BT";
+  }
+  return "?";
+}
 
 bool nextSource() {
   for (uint8_t i = 1; i <= (uint8_t)AudioSource::BT; i++) {
@@ -286,6 +322,8 @@ bool setSink(AudioSink k) {
   s_tries = 0;            // новая цель — reconcile начинает заново с полного лимита
 
   applySinkNow();         // тихо: пин + UART, источник продолжает играть
+  display.putRequest(DSPSINK);   // этап 9, шаг 4: индикатор потребителя в футере
+  
   save();
   return true;
 }

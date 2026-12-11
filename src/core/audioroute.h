@@ -63,6 +63,8 @@ bool setSink(AudioSink k);
 bool nextSink();
 AudioSink sink();
 const char* sinkName();         // "Speakers" / "Bluetooth"
+const char* srcLabel();   // этап 9, шаг 4: "RD" / "SD" / "BT" — бейдж дисплея
+
 
 /* Единая точка последовательности: stop -> смена маршрута ->
    запуск нового. Вызывать из пунктов меню ПОСЛЕ setSource /

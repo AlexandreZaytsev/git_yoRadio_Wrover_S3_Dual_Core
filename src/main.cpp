@@ -9,6 +9,7 @@
 #include "core/netserver.h"
 #include "core/controls.h"
 #include "core/audioroute.h"
+#include "core/wrlink.h"
 #include "core/mqtt.h"
 #include "core/optionschecker.h"
 #include "core/timekeeper.h"
@@ -140,8 +141,39 @@ void setup() {
 void loop() {
   ampMute.loop();          // мьют усилителя — по состоянию плеера
   
-    netserver.applyPending();   // маршруты и смена режима — только здесь, в главной задачеtimekeeper.loop1();
- timekeeper.loop1();
+    netserver.applyPending();   // маршруты и смена режима — только здесь, в главной задаче
+    timekeeper.loop1();
+ 
+// этап 9, шаг 4: метаданные BT -> полоса станции + строки трека.
+  // Только из главной задачи; применяем только если источник — BT.
+  // Верхняя полоса (_meta) показывает config.station.name — кладём туда
+  // артиста; TITLE от телефона уже вида «Артист - Трек», _title() разрежет
+  // его на ARTIST (title1) и ТРЕК (title2) — как в SD-режиме.
+  if (wrlink::metaPending() && audioroute::source() == audioroute::AudioSource::BT) {
+    const char* art = wrlink::metaArtist();
+    const char* tit = wrlink::metaTitle();
+    
+//    strlcpy(config.station.name, art[0] ? art : tit, sizeof(config.station.name));
+    strlcpy(config.station.name, art[0] ? art : "Bluetooth", sizeof(config.station.name));
+
+    // срезаем префикс "АРТИСТ - " из TITLE: title1 = трек, дубликата нет
+    const char* t = tit;
+    if (art[0]) {
+      size_t alen = strlen(art);
+      if (!strncmp(t, art, alen) && !strncmp(t + alen, " - ", 3)) t += alen + 3;
+    }
+    strlcpy(config.station.title, t, sizeof(config.station.title));
+    display.putRequest(NEWSTATION);
+    display.putRequest(NEWTITLE);
+    display.putRequest(DSPSRC);   // перерисовать бейдж+квадрат ПОСЛЕ перерисовки строк
+
+
+    wrlink::metaTaken();
+  }
+  // этап 9, шаг 4: индикатор BT_OUT в футере — реакция на смену роли Wrover
+  if (wrlink::btoutChanged()) display.putRequest(DSPSINK);
+ 
+  //  timekeeper.loop1();
  
     telnet.loop();
   if (network.status == CONNECTED || network.status==SDREADY) {

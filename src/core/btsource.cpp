@@ -161,7 +161,7 @@ static void applyPause(bool manual) {
     display.putRequest(PSTOP);
     netserver.requestOnChange(MODE, 0);
     config.setSmartStart(0);
-    config.setTitle(LANG::const_PlStopped);
+   // config.setTitle(LANG::const_PlStopped);
     if (player_on_stop_play) player_on_stop_play();
     pm.on_stop_play();
 }
@@ -176,7 +176,7 @@ static void applyResume() {
     display.putRequest(PSTART);
     netserver.requestOnChange(MODE, 0);
     config.setSmartStart(1);
-    config.setTitle("Bluetooth A2DP");
+  //  config.setTitle("Bluetooth A2DP");
     if (player_on_start_play) player_on_start_play();
     pm.on_start_play();
 }
@@ -313,7 +313,7 @@ void start() {
     player.setOutputPins(true);
     if (player_on_start_play) player_on_start_play();
     pm.on_start_play();
-    config.setTitle("Bluetooth A2DP");
+  //  config.setTitle("Bluetooth A2DP");
 
     // этап 8, шаг 3: плеер формально «играет» — иначе вебморда показывает
     // STOPPED, а дисплей прячет VU-метр (он привязан к PSTART/PSTOP)

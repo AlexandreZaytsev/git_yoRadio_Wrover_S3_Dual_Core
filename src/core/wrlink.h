@@ -20,5 +20,12 @@ void sendBtout(bool on);   // команда BT_OUT; фактическая ро
 bool btoutOn();            // последнее известное состояние BT_OUT
 bool statSeen();           // Wrover хоть раз сообщил свой режим (синхронизация после бута)
 void ping();               // проверка живости канала
+
+/* этап 9, шаг 4: метаданные BT и уведомление о смене BT_OUT */
+bool btoutChanged();                // true один раз после смены роли BT_OUT
+bool metaPending();                 // есть свежие META
+const char* metaArtist();
+const char* metaTitle();
+void metaTaken();                   // забрать и сбросить pending
 }
 #endif
