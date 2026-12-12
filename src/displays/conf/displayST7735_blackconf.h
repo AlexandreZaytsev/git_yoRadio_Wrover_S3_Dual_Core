@@ -50,7 +50,9 @@ const FillConfig metaBGConfInv PROGMEM = {{ 0, 20, 0, WA_LEFT }, DSP_WIDTH, 1, f
 const FillConfig apmetaBGConf  PROGMEM = {{ 0, 0, 0, WA_LEFT }, DSP_WIDTH, 22, false };
 
 
-const FillConfig   volbarConf     PROGMEM = {{ TFT_FRAMEWDT, 118, 0, WA_LEFT }, MAX_WIDTH, 5, true };
+//const FillConfig   volbarConf     PROGMEM = {{ TFT_FRAMEWDT, 118, 0, WA_LEFT }, MAX_WIDTH, 5, true };
+const FillConfig   volbarConf     PROGMEM = {{ TFT_FRAMEWDT, 118, 0, WA_LEFT }, MAX_WIDTH-36, true };
+
 const FillConfig  playlBGConf     PROGMEM = {{ 0, 52, 0, WA_LEFT }, DSP_WIDTH, 22, false };
 const FillConfig  heapbarConf     PROGMEM = {{ 0, 127, 0, WA_LEFT }, DSP_WIDTH, 1, false };
 
@@ -98,6 +100,14 @@ const MoveConfig   weatherMoveVU PROGMEM = { 34, 48, MAX_WIDTH-54 };
 //const WidgetConfig  srcbadgeConf PROGMEM = { TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_RIGHT };
 
 /* этап 9, шаг 4: индикатор потребителя BT_OUT в футере — справа, рядом с Wi-Fi */
-const WidgetConfig  btsinkConf  PROGMEM = { TFT_FRAMEWDT+14, 108, 1, WA_RIGHT };
+//const WidgetConfig  btsinkConf  PROGMEM = { TFT_FRAMEWDT+14, 108, 1, WA_RIGHT };
+/* 12.12.2026, Алиса AI: индикатор BT_OUT — глиф \177 size 2 (12x16) */
+//const WidgetConfig  btsinkConf  PROGMEM = { DSP_WIDTH-TFT_FRAMEWDT-36, 110, 2, WA_LEFT };
+
+// этап 9, шаг 5: иконка BT 5x8 в строке футера, между IP и rssi
+//const WidgetConfig  btsinkConf  PROGMEM = { 118, 108, 1, WA_LEFT };
+
+// этап 9, шаг 5: иконка BT 5x8 — вплотную к индикатору Wi-Fi
+const WidgetConfig  btsinkConf  PROGMEM = { 139, 108, 1, WA_LEFT }; //или 136 если индикация wifi уровня будет шрифтом
 
 #endif

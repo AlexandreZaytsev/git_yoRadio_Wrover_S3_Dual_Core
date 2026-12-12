@@ -23,6 +23,23 @@ Display display;
 Nextion nextion;
 #endif
 
+// этап 9, шаг 5: иконка BT_OUT — битмап 5x8 (две вершины, «точка снизу»)
+static const uint8_t bticon[] PROGMEM = {
+  0x40, 0x60, 0x50, 0x60, 0x60, 0x50, 0x60, 0x40 };
+
+class BtIconWidget : public TextWidget {
+  public:
+    BtIconWidget(const WidgetConfig& cfg, uint16_t fg, uint16_t bg)
+      : TextWidget(cfg, 3, false, fg, bg), _c(cfg), _fg(fg), _bg(bg) {}
+    void refresh() { _draw(); }   // публичная обёртка над protected _draw()
+    void _draw() override {
+      dsp.fillRect(_c.left, _c.top, 6, 8, _bg);
+      if (wrlink::btoutOn()) dsp.drawBitmap(_c.left, _c.top, bticon, 5, 8, _fg);
+    }
+  private:
+    WidgetConfig _c; uint16_t _fg, _bg;
+};
+
 #ifndef CORE_STACK_SIZE
   #define CORE_STACK_SIZE  1024*4
 #endif
@@ -281,7 +298,8 @@ void Display::_buildPager(){
   if(_rssi)     _footer->addWidget( _rssi);
 
    #ifndef HIDE_SINKIND
-    _btsink = new TextWidget(btsinkConf, 3, true, config.theme.rssi, config.theme.background);   // ← вставить
+//    _btsink = new TextWidget(btsinkConf, 3, true, config.theme.rssi, config.theme.background);   // ← вставить
+    _btsink = new BtIconWidget(btsinkConf, config.theme.rssi, config.theme.background);
     _footer->addWidget(_btsink);                                                                  // ← вставить
   #endif
 
@@ -465,7 +483,11 @@ void Display::_start() {
       _fullbitrate->setBitrate(config.station.bitrate);   // 0 = пусто до данных декодера
     }
   }
-  if(_btsink)   _btsink->setText(wrlink::btoutOn() ? "BT" : "");  // ← вставить
+//  if(_btsink)   _btsink->setText(wrlink::btoutOn() ? "BT" : "");  // ← вставить
+//  if(_btsink)   _btsink->setText(wrlink::btoutOn() ? "\177" : "");  // глиф BT из шрифта
+  //if(_btsink)   _btsink->_draw();
+    if(_btsink)   static_cast<BtIconWidget*>(_btsink)->refresh();
+
   _mode = PLAYER;
   config.setTitle(LANG::const_PlReady);
   
@@ -790,7 +812,12 @@ void Display::loop() {
           }
           break;
         }
-        case DSPSINK: if(_btsink)   _btsink->setText(wrlink::btoutOn() ? "BT" : ""); break;          // ← вставить
+        
+        //case DSPSINK: if(_btsink)   _btsink->setText(wrlink::btoutOn() ? "BT" : ""); break;          // ← вставить
+        //case DSPSINK: if(_btsink) _btsink->setText(wrlink::btoutOn() ? "\177" : ""); break;        
+//        case DSPSINK: if(_btsink) _btsink->_draw(); break;
+         case DSPSINK: if(_btsink) static_cast<BtIconWidget*>(_btsink)->refresh(); break;
+
         case PSTART: _layoutChange(true);   break;
         case PSTOP:  _layoutChange(false);  break;
         case DSP_START: _start();  break;
