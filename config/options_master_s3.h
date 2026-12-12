@@ -20,6 +20,7 @@
 #define L10N_LANGUAGE       RU
 
 // модель дисплея
+//#define DSP_MODEL DSP_ILI9341    // 320x240 IPS/SPI
 #define DSP_MODEL DSP_ST7735
 /*
 Запишите себе на память: патч живёт в .pio\libdeps и при pio pkg update затрётся — тогда повторите две правки по ST77XX_DISPON.

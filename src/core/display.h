@@ -49,8 +49,10 @@ class Display {
     PlayListWidget *_plwidget;
     BitrateWidget *_fullbitrate;
     FillWidget *_metabackground, *_plbackground;
+    FillWidget *_metabg2 = nullptr;   // этап 9, шаг 4, П6.1-фикс: нижняя линия полосы станции
 
     TextWidget *_srcbadge, *_btsink;   // этап 9, шаг 4: бейдж источника и индикатор BT_OUT
+    FillWidget *_srcbg = nullptr;
 
 //алиса
     FillWidget *_infobg;

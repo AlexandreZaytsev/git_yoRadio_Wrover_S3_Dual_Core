@@ -101,6 +101,8 @@ Display::~Display() {
   delete _title2;
   delete _plcurrent;
   delete _srcbadge;
+  delete _srcbg;      // этап 9, шаг 4, П6.2: бокс бейджа источника
+  delete _metabg2;
   delete _btsink;
 }
 
@@ -208,7 +210,9 @@ void Display::_bootScreen(){
 }
 
 void Display::_buildPager(){
-  _meta->init("*", metaConf, config.theme.meta, config.theme.metabg);
+ // _meta->init("*", metaConf, config.theme.meta, config.theme.metabg);
+  _meta->init("*", metaConf, config.theme.meta, config.theme.background);
+
   _title1->init("*", title1Conf, config.theme.title1, config.theme.background);
   _clock->init(clockConf, 0, 0);
   #if DSP_MODEL==DSP_NOKIA5110
@@ -225,16 +229,29 @@ void Display::_buildPager(){
   #endif
   #if !defined(DSP_LCD) && DSP_MODEL!=DSP_NOKIA5110
     _plbackground = new FillWidget(playlBGConf, config.theme.plcurrentfill);
+   
+    /*
     #if DSP_INVERT_TITLE || defined(DSP_OLED)
       _metabackground = new FillWidget(metaBGConf, config.theme.metafill);
     #else
       _metabackground = new FillWidget(metaBGConfInv, config.theme.metafill);
     #endif
+    */
+// этап 9, шаг 4, П6.1-фикс: полоса = две линии (верх 2px + низ 1px)
+    _metabackground = new FillWidget(metaBGConf, config.theme.metafill);   // верхняя
+    _metabg2        = new FillWidget(metaBGConfInv, config.theme.metafill); // нижняя
+
+
+
   #endif
   #if DSP_MODEL==DSP_NOKIA5110
     _plbackground = new FillWidget(playlBGConf, 1);
     //_metabackground = new FillWidget(metaBGConf, 1);
   #endif
+
+  //if(_metabackground) pages[PG_DIALOG]->addWidget( _metabackground);
+  //if(_metabg2)        pages[PG_DIALOG]->addWidget( _metabg2);
+
   #ifndef HIDE_VU
     _vuwidget = new VuWidget(vuConf, bandsConf, config.theme.vumax, config.theme.vumin, config.theme.background);
   #endif
@@ -271,6 +288,7 @@ void Display::_buildPager(){
   if(_heapbar)  _footer->addWidget( _heapbar);
   
   if(_metabackground) pages[PG_PLAYER]->addWidget( _metabackground);
+  if(_metabg2)        pages[PG_PLAYER]->addWidget( _metabg2);   // нижняя линия и тут
   pages[PG_PLAYER]->addWidget(_meta);
   pages[PG_PLAYER]->addWidget(_title1);
   if(_title2) pages[PG_PLAYER]->addWidget(_title2);
@@ -283,8 +301,13 @@ void Display::_buildPager(){
     pages[PG_PLAYER]->addWidget( _bitrate);
   #endif
 
-  _srcbadge = new TextWidget(srcbadgeConf, 4, true, config.theme.meta, config.theme.metabg);   // ← вставить
-  pages[PG_PLAYER]->addWidget(_srcbadge);                                                       // ← вставить
+ // _srcbadge = new TextWidget(srcbadgeConf, 4, true, config.theme.meta, config.theme.metabg);   // ← вставить
+ // pages[PG_PLAYER]->addWidget(_srcbadge);                                                         // ← вставить
+  // этап 9, шаг 4, П6.2: бейдж источника — заливной блок в стиле квадрата битрейта
+  _srcbg = new FillWidget(srcbgConf, config.theme.bitrate);
+  pages[PG_PLAYER]->addWidget(_srcbg);
+  _srcbadge = new TextWidget(srcbadgeConf, 4, true, config.theme.background, config.theme.bitrate);
+  pages[PG_PLAYER]->addWidget(_srcbadge);
 
   if(_vuwidget) pages[PG_PLAYER]->addWidget( _vuwidget);
   pages[PG_PLAYER]->addWidget(_clock);
@@ -292,6 +315,8 @@ void Display::_buildPager(){
   pages[PG_PLAYER]->addPage(_footer);
 
   if(_metabackground) pages[PG_DIALOG]->addWidget( _metabackground);
+  if(_metabg2)        pages[PG_DIALOG]->addWidget( _metabg2);   // нижняя линия в диалоге
+
   pages[PG_DIALOG]->addWidget(_meta);
   pages[PG_DIALOG]->addWidget(_nums);
   
@@ -387,9 +412,11 @@ void Display::_apScreen() {
     _boot = new Page();
     #if DSP_MODEL!=DSP_NOKIA5110
       #if DSP_INVERT_TITLE || defined(DSP_OLED)
-      _boot->addWidget(new FillWidget(metaBGConf, config.theme.metafill));
+//      _boot->addWidget(new FillWidget(metaBGConf, config.theme.metafill));
+      _boot->addWidget(new FillWidget(apmetaBGConf, config.theme.metafill));
       #else
-      _boot->addWidget(new FillWidget(metaBGConfInv, config.theme.metafill));
+//      _boot->addWidget(new FillWidget(metaBGConfInv, config.theme.metafill));
+      _boot->addWidget(new FillWidget(apmetaBGConf, config.theme.metafill));
       #endif
     #endif
     ScrollWidget *bootTitle = (ScrollWidget*) &_boot->addWidget(new ScrollWidget("*", apTitleConf, config.theme.meta, config.theme.metabg));

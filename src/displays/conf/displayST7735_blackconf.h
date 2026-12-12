@@ -19,7 +19,10 @@
 #define bootLogoTop     34
 
 /* этап 9, шаг 4: ширина бейджа источника RD/SD/BT (2 символа size2 + зазор) */
-#define SRCBADGE_W   28      // 2 символа size2 (24px) + зазор
+//#define SRCBADGE_W   28      // 2 символа size2 (24px) + зазор
+#define SRCBADGE_W    22
+#define SRCBADGE_LEFT (DSP_WIDTH-TFT_FRAMEWDT-19)
+
 
 /* SROLLS  */                            /* {{ left, top, fontsize, align }, buffsize, uppercase, width, scrolldelay, scrolldelta, scrolltime } */
 //const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_LEFT }, 140, true, MAX_WIDTH, 5000, 3, 30 };
@@ -27,18 +30,33 @@ const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA
 
 
 const ScrollConfig title1Conf     PROGMEM = {{ TFT_FRAMEWDT, 26, 1, WA_LEFT }, 140, true, MAX_WIDTH-24, 5000, 3, 30 };
+
 const ScrollConfig title2Conf     PROGMEM = {{ TFT_FRAMEWDT, 36, 1, WA_LEFT }, 140, true, MAX_WIDTH-TITLE_FIX, 5000, 3, 30 };
 const ScrollConfig playlistConf   PROGMEM = {{ TFT_FRAMEWDT, 56, 1, WA_LEFT }, 140, true, MAX_WIDTH, 1000, 4, 30 };
 const ScrollConfig apTitleConf    PROGMEM = {{ TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_CENTER }, 140, false, MAX_WIDTH, 0, 4, 30 };
 const ScrollConfig apSettConf     PROGMEM = {{ TFT_FRAMEWDT, 128-TFT_FRAMEWDT-8, 1, WA_LEFT }, 140, false, MAX_WIDTH, 0, 3, 30 };
-const ScrollConfig weatherConf    PROGMEM = {{ TFT_FRAMEWDT, 42, 1, WA_LEFT }, 140, true, MAX_WIDTH, 0, 3, 30 };
+
+//const ScrollConfig weatherConf    PROGMEM = {{ TFT_FRAMEWDT, 42, 1, WA_LEFT }, 140, true, MAX_WIDTH, 0, 3, 30 };
+const ScrollConfig weatherConf   PROGMEM = {{ TFT_FRAMEWDT, 42, 1, WA_LEFT }, 140, true, MAX_WIDTH-24, 0, 3, 30 };
 
 /* BACKGROUNDS  */                       /* {{ left, top, fontsize, align }, width, height, outlined } */
-const FillConfig   metaBGConf     PROGMEM = {{ 0, 0, 0, WA_LEFT }, DSP_WIDTH, 22, false };
-const FillConfig   metaBGConfInv  PROGMEM = {{ 0, 22, 0, WA_LEFT }, DSP_WIDTH, 1, false };
+//const FillConfig   metaBGConf     PROGMEM = {{ 0, 0, 0, WA_LEFT }, DSP_WIDTH, 22, false };
+//const FillConfig   metaBGConfInv  PROGMEM = {{ 0, 22, 0, WA_LEFT }, DSP_WIDTH, 1, false };
+const FillConfig metaBGConf    PROGMEM = {{ 0, 0, 0, WA_LEFT }, DSP_WIDTH, 2, false };
+
+//const FillConfig metaBGConfInv PROGMEM = {{ 0, 22, 0, WA_LEFT }, DSP_WIDTH, 1, false };
+const FillConfig metaBGConfInv PROGMEM = {{ 0, 20, 0, WA_LEFT }, DSP_WIDTH, 1, false };
+
+const FillConfig apmetaBGConf  PROGMEM = {{ 0, 0, 0, WA_LEFT }, DSP_WIDTH, 22, false };
+
+
 const FillConfig   volbarConf     PROGMEM = {{ TFT_FRAMEWDT, 118, 0, WA_LEFT }, MAX_WIDTH, 5, true };
 const FillConfig  playlBGConf     PROGMEM = {{ 0, 52, 0, WA_LEFT }, DSP_WIDTH, 22, false };
 const FillConfig  heapbarConf     PROGMEM = {{ 0, 127, 0, WA_LEFT }, DSP_WIDTH, 1, false };
+
+//const FillConfig   srcbgConf    PROGMEM = {{ SRCBADGE_LEFT, 0, 0, WA_LEFT }, SRCBADGE_W, 22, false };
+const FillConfig   srcbgConf    PROGMEM = {{ SRCBADGE_LEFT, 6, 0, WA_LEFT }, SRCBADGE_W, 11, false };
+const WidgetConfig srcbadgeConf PROGMEM = { SRCBADGE_LEFT+(SRCBADGE_W-12)/2, 7, 1, WA_LEFT };
 
 /* WIDGETS  */                           /* { left, top, fontsize, align } */
 const WidgetConfig bootstrConf    PROGMEM = { 0, 110, 1, WA_CENTER };
@@ -70,11 +88,14 @@ const char         voltxtFmt[]    PROGMEM = "\023\025%d";
 const char        bitrateFmt[]    PROGMEM = "%d";
 /* MOVES  */                             /* { left, top, width (0 - auto, -1 - lock } */
 const MoveConfig    clockMove     PROGMEM = { 14, 94, 0};
-const MoveConfig   weatherMove    PROGMEM = {TFT_FRAMEWDT, 48, MAX_WIDTH};
-const MoveConfig   weatherMoveVU  PROGMEM = { 34, 48, MAX_WIDTH-34+TFT_FRAMEWDT };
+//const MoveConfig   weatherMove    PROGMEM = {TFT_FRAMEWDT, 48, MAX_WIDTH};
+//const MoveConfig   weatherMoveVU  PROGMEM = { 34, 48, MAX_WIDTH-34+TFT_FRAMEWDT };
+const MoveConfig   weatherMove   PROGMEM = { TFT_FRAMEWDT, 48, MAX_WIDTH-24 };
+const MoveConfig   weatherMoveVU PROGMEM = { 34, 48, MAX_WIDTH-54 };
+
 
 /* этап 9, шаг 4: бейдж источника RD/SD/BT — правый край полосы станции */
-const WidgetConfig  srcbadgeConf PROGMEM = { TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_RIGHT };
+//const WidgetConfig  srcbadgeConf PROGMEM = { TFT_FRAMEWDT, TFT_FRAMEWDT, 2, WA_RIGHT };
 
 /* этап 9, шаг 4: индикатор потребителя BT_OUT в футере — справа, рядом с Wi-Fi */
 const WidgetConfig  btsinkConf  PROGMEM = { TFT_FRAMEWDT+14, 108, 1, WA_RIGHT };

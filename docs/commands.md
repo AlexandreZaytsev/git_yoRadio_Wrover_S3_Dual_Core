@@ -246,4 +246,14 @@ git archive --format=zip --output=<путь>\yoRadio.vs-v1.0.0.zip --prefix=yoRa
 Монитор с декодером паник: `pio device monitor --filter esp32_exception_decoder`
 Тест этапа 9, шаг 3 (маршруты): SD играет → «радио × LOCAL» → пауза 15 с → «SD × BT_OUT» → пауза 15 с → 2–3 цикла; потом 3–5 мин покоя с открытой страницей (ловля «поздних» паник). MP3 error -2/-6/-9 в момент переключений — норма декодера.
 ---
+---
 
+## 13. Дисплей: конфиги этапа 9, шаг 4
+
+- ST7735 (прототип): `displayST7735conf_custom.h` — полосы станции (две линии,
+  нижняя на y20), бейдж источника (`srcbgConf`+`srcbadgeConf`), погода (П7,
+  ширина 128), прогресс П1–П9 закрыт 12.12.2026.
+- ILI9341 (БОЕВОЙ): конфиги бейджа (srcbgConf/srcbadgeConf/btsinkConf/
+  apmetaBGConf, SRCBADGE_W/SRCBADGE_LEFT) в конфиге — сборка ОК (12.12.2026).
+  `metaConf` сузить до `MAX_WIDTH-SRCBADGE_W`. Боевой прогон чек-листа
+  (задел v5, п.4) — после подключения дисплея; затем тег `stage9-step4-end`.
