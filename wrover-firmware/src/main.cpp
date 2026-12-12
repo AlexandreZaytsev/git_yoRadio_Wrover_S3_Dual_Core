@@ -269,8 +269,12 @@ static void installI2S0() {
   cfg.channel_format       = I2S_CHANNEL_FMT_RIGHT_LEFT;
   cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
   cfg.intr_alloc_flags     = ESP_INTR_FLAG_LEVEL1;
-  cfg.dma_buf_count        = 16;
-  cfg.dma_buf_len          = 128;
+  
+//  cfg.dma_buf_count        = 16;
+//  cfg.dma_buf_len          = 128;
+  cfg.dma_buf_count        = 32;   // было 16
+  cfg.dma_buf_len          = 256;  // было 128
+
   cfg.use_apll             = false;
   cfg.tx_desc_auto_clear   = true;
   cfg.fixed_mclk           = 0;
@@ -396,9 +400,15 @@ void setup() {
   installI2S0();
   installI2S1();   // ставим один раз на всё время жизни — задачи гейтятся флагами
 
-  xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5, NULL, 1); // в S3 — всегда
-  xTaskCreatePinnedToCore(writerTask, "i2sw", 4096, NULL, 5, NULL, 0); // от S3 — гейт
-  xTaskCreatePinnedToCore(uartTask,   "uart", 3072, NULL, 4, NULL, 0);
+//  xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5, NULL, 1); // в S3 — всегда
+//  xTaskCreatePinnedToCore(writerTask, "i2sw", 4096, NULL, 5, NULL, 0); // от S3 — гейт
+//  xTaskCreatePinnedToCore(uartTask,   "uart", 3072, NULL, 4, NULL, 0);
+
+xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5,  NULL, 1); // в S3 — всегда
+  xTaskCreatePinnedToCore(writerTask, "i2sw", 4096, NULL, 10, NULL, 1); // от S3 — гейт (был core 0, prio 5)
+  xTaskCreatePinnedToCore(uartTask,   "uart", 3072, NULL, 4,  NULL, 0);
+
+
 
   //#if 0 // === БИСЕКЦИЯ A: SOURCE выключен (объект закомментирован выше) ===
   if (rtcMode == WM_SOURCE) {
