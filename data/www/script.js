@@ -76,15 +76,6 @@ function onMessage(event) {
       return;
     }
     /*end ir*/
-
-    /*алиса: wifi scan/list (шаг Б2)*/
-    if(typeof data.scanlist !== 'undefined'){ fillScanList(data.scanlist); return; }
-    if(typeof data.wificur !== 'undefined'){ wifiCurrent = data.wificur; renderWifiList(); return; }
-    /*end wifi*/
-
-
-
-
     if(typeof data.redirect !== 'undefined'){
       getId("mdnsnamerow").innerHTML=`<h3 style="line-height: 37px;color: #aaa; margin: 0 auto;">redirecting to ${data.redirect}</h3>`;
       setTimeout(function(){ window.location.href=data.redirect; }, 4000);
@@ -387,13 +378,6 @@ function sliderInput(sl, command){
   fillSlider(sl);
 }
 
-
-//алиса: wi-fi — список сохранённых сетей, add/forget через CSV (шаг Б1)
-var wifiSaved = [];      // модель: [{ssid, pass, label}]
-var wifiEditIdx = -1;    // -1 = добавляем новую
-var wifiCurrent = "";    // SSID сети, к которой устройство подключено сейчас
-
-
 //алиса
 /*
 function handleWiFiData(fileData) {
@@ -409,7 +393,7 @@ function handleWiFiData(fileData) {
 }
 */
 //Функция handleWiFiData. Важный момент: у неё жёсткая проверка line.length==2 — строки с тремя //колонками она проигнорирует, так что без правки форма перестанет подхватывать даже ssid и пароль из //нового файла. Замена:
-/*
+
 function handleWiFiData(fileData) {
   if (!fileData) return;
   var lines = fileData.split('\n');
@@ -424,21 +408,6 @@ function handleWiFiData(fileData) {
     }
   }
 }
-*/
-function handleWiFiData(fileData) {
-  wifiSaved = [];
-  if (fileData) {
-    fileData.split('\n').forEach(line => {
-      const p = line.split('\t');
-      if (p.length >= 2 && p[0].trim())
-        wifiSaved.push({ ssid: p[0].trim(), pass: p[1].trim(), label: (p[2]||"").trim() });
-    });
-  }
-  renderWifiList();
-  if(websocket && websocket.readyState === 1) websocket.send('getwificur=1');
-}
-
-
 
 function getWiFi(path){
   var xhr = new XMLHttpRequest();
@@ -469,7 +438,7 @@ function rebootSystem(info){
 
 
 //алиса
-/*
+
 //алиса: wifi scan — список сетей из эфира (идея Pako2/RadioESP32, нативный select)
 function fillWifiList(list){
   const sel = getId("wifiscanlist");
@@ -487,132 +456,8 @@ function fillWifiList(list){
   sel.onchange = function(){ pickWifi(sel); };     // обработчик из JS, не из разметки
   sel.classList.remove("hidden");
 }
-*/
-//алиса: wi-fi — рендер списка сохранённых сетей (шаг Б1)
-function renderWifiList(){
-  const box = getId("wifilist");
-  if(!box) return;
-  box.innerHTML = "";
-  wifiSaved.forEach((net, i)=>{
-    const row = document.createElement("div");
-    row.className = "flex-row credential wifientry";
-    row.dataset.idx = i;
-    if(net.ssid === wifiCurrent) row.classList.add("current");
-    const name = net.label || net.ssid;
-    row.innerHTML =
-      `<span class="wifiname">${quoteattr(name)}</span>` +
-      `<span class="wifissid">${quoteattr(net.ssid)}</span>` +
-      `<span class="wifidel" data-idx="${i}" title="забыть">&#10005;</span>`;
-    box.appendChild(row);
-  });
-}
-
-function addWifi(){
-  wifiEditIdx = -1;
-  getId("newssid").value = "";
-  getId("newpass").value = "";
-  getId("newpass").attr("placeholder","**********");
-  getId("newlabel").value = "";
-  getId("wifiform").classList.remove("hidden");
-  getId("newssid").focus();
-}
-
-function editWifi(i){
-  const net = wifiSaved[i];
-  if(!net) return;
-  wifiEditIdx = i;
-  getId("newssid").value = net.ssid;
-  getId("newpass").value = "";
-  getId("newpass").attr("placeholder","********** (пусто — не менять)");
-  getId("newlabel").value = net.label;
-  getId("wifiform").classList.remove("hidden");
-}
-
-function saveWifiForm(){
-  const ssid = getId("newssid").value.trim();
-  if(!ssid){ alert("Укажите SSID"); return; }
-  let pass = getId("newpass").value;
-  const label = getId("newlabel").value.trim();
-  if(wifiEditIdx >= 0){
-    if(pass == "") pass = wifiSaved[wifiEditIdx].pass;   // пусто — пароль не трогаем
-    wifiSaved[wifiEditIdx] = { ssid, pass, label };
-  }else{
-    const dup = wifiSaved.findIndex(n => n.ssid == ssid);
-    if(dup >= 0) wifiSaved[dup] = { ssid, pass: (pass || wifiSaved[dup].pass), label };
-    else wifiSaved.push({ ssid, pass, label });
-  }
-  getId("wifiform").classList.add("hidden");
-	renderWifiList();
-  postWifiCsv(false);
-}
-
-function forgetWifi(i){
-  if(!confirm("Забыть сеть «"+(wifiSaved[i].label || wifiSaved[i].ssid)+"»?")) return;
-  if(wifiSaved.length === 1)
-    alert("Это последняя сохранённая сеть. После Save & Reboot устройство будет ждать подключения в режиме точки доступа.");
-  wifiSaved.splice(i, 1);
-  renderWifiList();
-  postWifiCsv(false);
-}
-
-function wifiCsvFromModel(){
-  let out = "";
-  for(const net of wifiSaved){
-    if(!net.ssid) continue;
-    out += net.ssid + "\t" + net.pass + "\t" + net.label + "\n";
-  }
-  return out;
-}
-
-function postWifiCsv(reboot){
-  const csv = wifiCsvFromModel() || "\n";   // пустой multipart-файл сервер не видит → 404
-
-	const file = new File([csv], "tempwifi.csv", {type:"text/plain;charset=utf-8", lastModified:new Date().getTime()});
-  const formData = new FormData();
-  formData.append("wifile", file, "tempwifi.csv");
-  const xhr = new XMLHttpRequest();
-  xhr.open("POST", `http://${hostname}/upload`, true);
-  xhr.onload = function(){
-    if(xhr.status !== 200){ console.error("wifi.csv POST failed:", xhr.status); return; }
-    if(reboot){ websocket.send('wifireboot=1'); return; }
-    setTimeout(()=>{ getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime()); }, 800);
-  };
-  xhr.onerror = function(){ console.error("wifi.csv POST error"); };
-  xhr.send(formData);
-}
 
 
-//алиса: wifi scan — список сетей из эфира (идея Pako2/RadioESP32, нативный select)
-function fillScanList(list){
-  const sel = getId("scanlist");
-  if(!sel) return;
-  if(!list || list.length === 0){ sel.classList.add("hidden"); return; }
-  sel.innerHTML = '<option value="">— вручную —</option>';
-  list.sort((a,b)=>b.rssi-a.rssi);
-  for(const net of list){
-    if(!net.ssid) continue;
-    const opt = document.createElement("option");
-    const pct = Math.min(Math.max(2*(net.rssi+100),0),100);
-    opt.textContent = `${net.ssid} — ${pct}%${net.lock?" [pass]":""}`;
-    opt.value = net.ssid;
-    sel.appendChild(opt);
-  }
-  sel.onchange = function(){ pickScan(sel); };
-  sel.classList.remove("hidden");
-}
-
-function pickScan(sel){
-  const ssid = sel.value;
-  if(!ssid) return;
-  addWifi();
-  getId("newssid").value = ssid;
-  getId("newpass").focus();
-  sel.selectedIndex = 0;
-}
-//алиса: end wifi scan/list
-
-
-/*
 function submitWiFi(){
   var output="";
   var items=document.getElementsByClassName("credential");
@@ -645,16 +490,7 @@ function submitWiFi(){
     setTimeout(function(){ window.location.href=`http://${hostname}/`; }, 10000);
   }
 }
-*/
 
-function submitWiFi(){
-  if(wifiCsvFromModel() == ""){ alert("Список сетей пуст"); return; }
-  postWifiCsv(true);
-  getId("settingscontent").innerHTML = "<h2>Settings saved. Rebooting...</h2>";
-  getId("settingsdone").classList.add("hidden");
-  getId("navigation").classList.add("hidden");
-  setTimeout(function(){ window.location.href = `http://${hostname}/`; }, 5000);
-}
 
 
 
@@ -816,12 +652,6 @@ function continueLoading(mode){
     if(target.classList.contains("navitem")) { getId(target.dataset.target).scrollIntoView({ behavior: 'smooth' }); return; }
     if(target.classList.contains("reset")) { websocket.send("reset="+target.dataset.name); return; }
     if(target.classList.contains("done")) { window.location.href=`http://${hostname}/`; return; }
-    
-    if(target.classList.contains("wifidel")){ forgetWifi(parseInt(target.dataset.idx)); return; }
-    if(target.closest(".wifientry")){ editWifi(parseInt(target.closest(".wifientry").dataset.idx)); return; }
-
-    
-    
     let command = target.dataset.command;
     if (command){
       if(target.classList.contains("local")){
@@ -852,11 +682,6 @@ function continueLoading(mode){
           case "applytz": applyTZ(); break;
           case "wifiexport": window.open(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime()); break;
           case "wifiupload": submitWiFi(); break;
-          
-           case "wifiadd": addWifi(); break;
-          case "wifisave": saveWifiForm(); break;
- 
-          
           case "reboot": websocket.send("reboot=1"); rebootSystem('Rebooting...'); break;
           case "format": websocket.send("format=1"); rebootSystem('Format SPIFFS. Rebooting...'); break;
           case "reset":  websocket.send("reset=1");  rebootSystem('Reset settings. Rebooting...'); break;

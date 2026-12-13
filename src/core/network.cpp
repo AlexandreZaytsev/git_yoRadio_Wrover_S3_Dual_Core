@@ -67,6 +67,22 @@ bool MyNetwork::wifiBegin(bool silent){
   uint8_t ls = (config.store.lastSSID == 0 || config.store.lastSSID > config.ssidsCount) ? 0 : config.store.lastSSID - 1;
   uint8_t startedls = ls;
   uint8_t errcnt = 0;
+
+
+
+     WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info){
+        if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+            Serial.printf("##[BOOT]#\t[WiFiEVT] STA_DISCONNECTED reason=%d\n", info.wifi_sta_disconnected.reason);
+        } else if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+            Serial.printf("##[BOOT]#\t[WiFiEVT] STA_CONNECTED — ассоциация прошла!\n");
+        } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+            Serial.printf("##[BOOT]#\t[WiFiEVT] GOT_IP\n");
+        }
+    });
+
+
+
+
   WiFi.mode(WIFI_STA);
   /*
   char buf[MDNS_LENGTH];
@@ -85,8 +101,13 @@ bool MyNetwork::wifiBegin(bool silent){
 // было:
 // Serial.printf("##[BOOT]#\tAttempt to connect to %s\n", config.ssids[ls].ssid);
 // ИЗМЕНЕНО: в логе показываем дескриптор, если он задан
-    Serial.printf("##[BOOT]#\tAttempt to connect to %s\n",
-    config.ssids[ls].label[0] ? config.ssids[ls].label : config.ssids[ls].ssid);
+//    Serial.printf("##[BOOT]#\tAttempt to connect to %s\n",
+//    config.ssids[ls].label[0] ? config.ssids[ls].label : config.ssids[ls].ssid);
+
+    Serial.printf("##[BOOT]#\tTry ssid=[%s] pass_len=%d\n",
+        config.ssids[ls].ssid,
+        (int)strlen(config.ssids[ls].password));
+
 
     Serial.print("##[BOOT]#\t");
       display.putRequest(BOOTSTRING, ls);
@@ -108,6 +129,9 @@ bool MyNetwork::wifiBegin(bool silent){
       }
     }
     if (WiFi.status() != WL_CONNECTED && ls == startedls) {
+
+      Serial.printf("##[BOOT]#\tWiFi fail, status=%d (1=сеть не видна, 4=отказ авторизации, 6=обрыв/нет IP)\n", (int)WiFi.status());
+
       return false; break;
     }
     if (WiFi.status() == WL_CONNECTED) {
@@ -119,6 +143,9 @@ bool MyNetwork::wifiBegin(bool silent){
 }
 
 void searchWiFi(void * pvParameters){
+
+
+
   if(!network.wifiBegin(true)){
     delay(10000);
     xTaskCreatePinnedToCore(searchWiFi, "searchWiFi", 1024 * 4, NULL, 0, NULL, SEARCH_WIFI_CORE_ID);
