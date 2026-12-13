@@ -57,6 +57,10 @@ void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventTyp
 //алиса: отложенные команды — применяются ТОЛЬКО в главной задаче (main.cpp loop)
 static volatile int s_changeModePending = -1;
 
+//алиса: wifi scan/save (шаг Б2) — состояние скана эфира и флаг «сохранить с ребутом»
+static volatile bool s_wifiScanActive  = false;  // скан запущен, ждём завершения
+static volatile bool s_wifiSaveReboot  = false;  // после сохранения wifi.csv нужен ребут
+
 bool  shouldReboot  = false;
 #ifdef MQTT_ROOT_TOPIC
 //Ticker mqttplaylistticker;
@@ -420,9 +424,29 @@ void NetServer::loop() {
   }
   processQueue();
   websocket.cleanupClients();
+
+  //алиса: wifi scan (шаг Б2) — проверяем, не завершился ли асинхронный скан
+  if (s_wifiScanActive) {
+    int n = WiFi.scanComplete();
+    if (n >= 0 || n == WIFI_SCAN_FAILED) {
+      s_wifiScanActive = false;
+      sendScanList(n > 0 ? n : 0);   // 0 и FAILED шлём пустой список — селект честно скроется
+      WiFi.scanDelete();
+    }
+  }
+
   switch (importRequest) {
     case IMPL:    importPlaylist();  importRequest = IMDONE; break;
-    case IMWIFI:  config.saveWifi(); importRequest = IMDONE; break;
+//    case IMWIFI:  config.saveWifi(); importRequest = IMDONE; break;
+    case IMWIFI:
+      //алиса: wifi (шаг Б2) — сохранение без ребута: TMP→SSIDS и перечитывание в ssids[],
+      // текущее подключение не трогаем; ребут только по явному флагу от Save & Reboot
+      config.saveWifiLive();
+      importRequest = IMDONE;
+      if (s_wifiSaveReboot) { s_wifiSaveReboot = false; shouldReboot = true; }
+      break;
+
+
     default:      break;
   }
   //processQueue();
@@ -440,7 +464,33 @@ void NetServer::irValsToWs() {
   sprintf (wsBuf, "{\"irvals\": [%llu, %llu, %llu]}", config.ircodes.irVals[config.irindex][0], config.ircodes.irVals[config.irindex][1], config.ircodes.irVals[config.irindex][2]);
   websocket.textAll(wsBuf);
 }
+
 #endif
+
+//алиса: wifi scan (шаг Б2) — сборка JSON списка сетей и рассылка всем клиентам
+// печать с бегущим смещением: если сеть не влезает в wsBuf — список просто короче
+void NetServer::sendScanList(int count) {
+  size_t off = (size_t)snprintf(wsBuf, sizeof(wsBuf), "{\"scanlist\":[");
+  int sent = 0;
+  for (int i = 0; i < count && sent < 15; i++) {
+    String safe = WiFi.SSID(i);
+    if (safe.length() == 0) continue;                    // скрытые сети не показываем
+    safe.replace("\"", "'");                             // кавычки ломают JSON
+    const char* comma = sent ? "," : "";
+    int need = snprintf(NULL, 0, "%s{\"ssid\":\"%s\",\"rssi\":%d,\"lock\":%d}",
+                        comma, safe.c_str(), (int)WiFi.RSSI(i),
+                        WiFi.encryptionType(i) != WIFI_AUTH_OPEN ? 1 : 0);
+    if (need < 0 || off + (size_t)need + 3 > sizeof(wsBuf)) break;
+    off += (size_t)snprintf(wsBuf + off, sizeof(wsBuf) - off,
+             "%s{\"ssid\":\"%s\",\"rssi\":%d,\"lock\":%d}",
+             comma, safe.c_str(), (int)WiFi.RSSI(i),
+             WiFi.encryptionType(i) != WIFI_AUTH_OPEN ? 1 : 0);
+    sent++;
+  }
+  snprintf(wsBuf + off, sizeof(wsBuf) - off, "]}");
+  Serial.printf("[WIFI] scan done: %d of %d networks sent\n", sent, count);
+  websocket.textAll(wsBuf);
+}
 
 void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t clientId) {
   AwsFrameInfo *info = (AwsFrameInfo*)arg;
@@ -485,6 +535,23 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
       if (strcmp(_wscmd, "setsource") == 0) { s_routeSrcPending  = atoi(_wsval); return; }
       if (strcmp(_wscmd, "setsink")   == 0) { s_routeSinkPending = atoi(_wsval); return; }
 
+      //алиса: wifi scan (шаг Б2) — запуск скана эфира; WiFi.scanNetworks(true) — асинхронно,
+      // задачи не блокируем, результат забираем в NetServer::loop()
+      if (strcmp(_wscmd, "wifiscan") == 0) {
+        s_wifiScanActive = true;
+        WiFi.scanNetworks(true, false);
+        return;
+      }
+      //алиса: wifi (шаг Б2) — текущая сеть для подсветки в списке сохранённых
+      if (strcmp(_wscmd, "getwificur") == 0) {
+        char cbuf[80]; // локальный буфер: wsBuf занят очередью в другой задаче
+        String cur = WiFi.SSID(); cur.replace("\"", "'");
+        snprintf(cbuf, sizeof(cbuf), "{\"wificur\": \"%s\"}", cur.c_str());
+        websocket.text(clientId, cbuf);
+        return;
+      }
+      //алиса: wifi (шаг Б2) — сохранение списка с последующим ребутом (Save & Reboot)
+      if (strcmp(_wscmd, "wifireboot") == 0) { s_wifiSaveReboot = true; return; }
 
 
       if(cmd.exec(_wscmd, _wsval, clientId)){
@@ -570,7 +637,11 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
         if(SPIFFS.exists(PLAYLIST_SD_PATH)) SPIFFS.remove(PLAYLIST_SD_PATH);
         if(SPIFFS.exists(INDEX_SD_PATH)) SPIFFS.remove(INDEX_SD_PATH);
       }
-      freeSpace = (float)SPIFFS.totalBytes()/100*68-SPIFFS.usedBytes();
+    //  freeSpace = (float)SPIFFS.totalBytes()/100*68-SPIFFS.usedBytes();
+    //алиса: wifi.csv — крошечный файл, не завязываемся на свободное место SPIFFS
+      freeSpace = (filename == "tempwifi.csv") ? 100000 :
+                  (float)SPIFFS.totalBytes()/100*68 - SPIFFS.usedBytes();
+
       request->_tempFile = SPIFFS.open(TMP_PATH , "w");
     }else{
       

@@ -130,6 +130,7 @@ class NetServer {
     int rssi;
     uint32_t playerBufMax;
     void getPlaylist(uint8_t clientId);
+    void sendScanList(int count);
     bool importPlaylist();
     static size_t chunkedHtmlPageCallback(uint8_t* buffer, size_t maxLen, size_t index);
     void processQueue();
