@@ -966,6 +966,18 @@ bool Config::saveWifi() {
   return true;
 }
 
+//алиса: wifi (шаг Б2) — сохранение wifi.csv без ребута: TMP→SSIDS, список перечитывается
+// в массив ssids[], текущее подключение и воспроизведение не трогаются
+bool Config::saveWifiLive() {
+  if (!SPIFFS.exists(TMP_PATH)) return false;
+  if (SPIFFS.exists(SSIDS_PATH)) SPIFFS.remove(SSIDS_PATH);
+  SPIFFS.rename(TMP_PATH, SSIDS_PATH);
+  ssidsCount = 0;
+  initNetwork();
+  Serial.printf("[WIFI] csv saved live, networks: %u\n", ssidsCount);
+  return true;
+}
+
 void Config::setTimeConf(){
   if(strlen(store.sntp1)>0 && strlen(store.sntp2)>0){
     configTime(store.tzHour * 3600 + store.tzMin * 60, getTimezoneOffset(), store.sntp1, store.sntp2);
