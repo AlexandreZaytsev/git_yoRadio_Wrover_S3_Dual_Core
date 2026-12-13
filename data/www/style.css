@@ -243,3 +243,24 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
   background: #2AD705;
   color: #ffffff;
 }
+
+/*алиса: wifi list (шаг Б1)*/
+#wifilist .wifientry { display:flex; align-items:center; gap:10px; padding:8px 12px;
+  border-bottom:1px solid #333; cursor:pointer; }
+#wifilist .wifiname { flex:0 0 30%; color:var(--accent-color); font-size:18px; }
+#wifilist .wifissid { flex:1; color:#999; font-size:16px; }
+#wifilist .wifidel { flex:0 0 24px; height:24px; line-height:22px; text-align:center;
+  border:1px solid var(--accent-color); border-radius:50%; color:var(--accent-color); cursor:pointer; }
+#wifilist .wifidel:hover { background:var(--accent-color); color:#000; }
+#wifilist .wifientry.current { border-left:3px solid var(--accent-color); }
+#wifiform .inputwrap { flex:1; }
+#scanlist { background: var(--odd-bg-color); color: var(--accent-color);
+  border: var(--accent-color) 1px solid; padding: 6px 12px; font-size: 18px; border-radius: 4px; margin:0;
+  font-family: Times, "Times New Roman", serif; flex:1; }
+
+
+
+/*end wifi list*/
+/*алиса: подсказка порядка действий в секции wifi*/
+.wifihint { font-size: 13px; color: var(--main-hl-color); padding: 2px 8px 6px 8px; opacity: .8; }
+

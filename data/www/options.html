@@ -519,373 +519,46 @@
                 <div class="fb hl local" data-command="applytz">Apply</div>
             </div>
         </section>
-        <a name="wifi"></a>
-        <section class="group group_wifi hidden" id="group_wifi">
-            <div class="title"><span>Wi-Fi</span></div>
 
-						<div class="flex-row">
-    					<span class="fb tool cmdbutton" data-command="wifiscan">Scan</span>
-    					<select id="wifiscanlist" class="hidden"></select>
-						</div>
+<a name="wifi"></a>
+<section class="group group_wifi hidden" id="group_wifi">
+    <div class="title"><span>Wi-Fi</span></div>
 
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid0"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass0"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label0" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid1"
-                        class="textinput"
-                        name="ssid"
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass1"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label1" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid2"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass2"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label2" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid3"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass3"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label3" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid4"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass4"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label4" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid5"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass5"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label5" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid6"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass6"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label6" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid7"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass7"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label7" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid8"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass8"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label8" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row credential">
-                <div class="inputwrap">
-                    <span class="inputtitle">ssid</span>
-                    <input
-                        type="text"
-                        id="ssid9"
-                        class="textinput"
-                        name="ssid"
-                        value=""
-                        maxlength="30"
-                        autocomplete="off"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">pass</span>
-                    <input
-                        type="text"
-                        id="pass9"
-                        class="textinput"
-                        name="pass"
-                        value=""
-                        placeholder="**********"
-                        maxlength="40"
-                        autocomplete="off"
-                        readonly="readonly"
-                        data-pass=""
-                        onfocus="this.removeAttribute('readonly')"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">label</span>
-		    <input type="text" id="label9" maxlength="15" placeholder="Короткое имя" />
-                </div>
-            </div>
-            <div class="flex-row last">
-                <input
-                    id="file-upload"
-                    type="file"
-                    accept=".txt, .csv"
-                    hidden
-                />
-                <div
-                    class="fb local group group_system hidden"
-                    data-command="wifiexport"
-                >
-                    Export
-                </div>
-                <div class="fb hl local" data-command="wifiupload">
-                    Save &amp; Reboot
-                </div>
-            </div>
-        </section>
-        <a name="weather"></a>
+		<div class="flex-row">
+			<span class="fb tool local cmdbutton" data-command="wifiadd" title="Добавить сеть вручную: откроется форма SSID / пароль / label">Add network</span>
+      <span class="fb tool cmdbutton" data-command="wifiscan">Scan</span>
+    </div>
+    <div class="wifihint">1. Scan или Add network &nbsp;→&nbsp; 2. заполни форму — Save &nbsp;→&nbsp; 3. Save &amp; Reboot применит</div>
+    <div class="flex-row">
+        <select id="scanlist" class="hidden"></select>
+    </div>
+    <div id="wifilist"></div>
+
+
+    <div class="flex-row hidden" id="wifiform">
+        <div class="inputwrap">
+            <span class="inputtitle">ssid</span>
+            <input type="text" id="newssid" class="textinput" maxlength="30" autocomplete="off" />
+        </div>
+        <div class="inputwrap">
+            <span class="inputtitle">pass</span>
+            <input type="text" id="newpass" class="textinput" maxlength="40" autocomplete="off" placeholder="**********" />
+        </div>
+        <div class="inputwrap">
+            <span class="inputtitle">label</span>
+            <input type="text" id="newlabel" maxlength="15" placeholder="Короткое имя" />
+        </div>
+        <span class="fb tool local cmdbutton" data-command="wifisave" title="Записать сеть в список">Save</span>
+    </div>
+    <div class="flex-row last">
+        <input id="file-upload" type="file" accept=".txt, .csv" hidden />
+        <div class="fb local group group_system hidden" data-command="wifiexport">Export</div>
+        <div class="fb hl local" data-command="wifiupload">Save &amp; Reboot</div>
+    </div>
+</section>
+
+
+				<a name="weather"></a>
         <section class="group group_weather hidden" id="group_weather">
             <div class="title"><span>Weather</span></div>
             <div class="reset" data-name="weather" title="reset"></div>
