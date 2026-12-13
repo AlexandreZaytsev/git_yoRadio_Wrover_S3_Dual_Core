@@ -439,6 +439,25 @@ function rebootSystem(info){
 
 //алиса
 
+//алиса: wifi scan — список сетей из эфира (идея Pako2/RadioESP32, нативный select)
+function fillWifiList(list){
+  const sel = getId("wifiscanlist");
+  if(!sel) return;
+  sel.innerHTML = '<option value="">— вручную —</option>';
+  list.sort((a,b)=>b.rssi-a.rssi);                 // сильные сигналы сверху
+  for(const net of list){
+    if(!net.ssid) continue;                        // скрытые сети — только руками
+    const opt = document.createElement("option");
+    const pct = Math.min(Math.max(2*(net.rssi+100),0),100);
+    opt.textContent = `${net.ssid} — ${pct}%${net.lock?" [pass]":""}`;
+    opt.value = net.ssid;
+    sel.appendChild(opt);
+  }
+  sel.onchange = function(){ pickWifi(sel); };     // обработчик из JS, не из разметки
+  sel.classList.remove("hidden");
+}
+
+
 function submitWiFi(){
   var output="";
   var items=document.getElementsByClassName("credential");

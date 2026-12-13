@@ -182,6 +182,12 @@ curl.exe -F "routes.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoR
 curl.exe -F "routes.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\routes.js"     http://192.168.1.4/webboard
 curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\script.js"     http://192.168.1.4/webboard
 
+тест для вебморды - настройка wifi выпадающим списком 
+curl.exe -F "options.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\options.html" http://192.168.1.6/webboard
+curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\script.js" http://192.168.1.6/webboard
+
+
+
 ```
 
 - обязательно `curl.exe` — голый `curl` в PowerShell это псевдоним
