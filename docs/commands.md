@@ -187,6 +187,11 @@ curl.exe -F "options.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yo
 curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\script.js" http://192.168.1.6/webboard
 
 
+curl.exe -v -F "options.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\options.html" http://192.168.4.1/webboard 2>&1 | Select-Object -Last 5
+
+curl.exe -v -F "style.css=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\style.css" http://192.168.4.1/webboard 2>&1 | Select-Object -Last 5
+
+
 
 ```
 
