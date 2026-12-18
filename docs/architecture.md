@@ -44,7 +44,19 @@ SD-КАРТА       --> Audio (декодер) --> тот же общий тра
 | `src/audioI2S/AudioEx.h` | пин-раскладка: DIN передаётся в `setPinout` безусловно | — |
 | `src/displays/widgets/widgets.cpp` | VU-метр: в BT-режиме уровень приходит от `btPlaySample`, `Audio::loop` VU не трогает (`m_f_extVU`) | главная задача |
 | `src/core/controls.cpp` | энкодеры/кнопки/IR: ENC1 dbl → цикл источников; ENC2 dbl → `audioroute::setSink()` toggle потребителя (дубль IR «0»); одинарный клик → `player.toggle()` → в BT-режиме шлёт `PR_STOP` при игре / `PR_PLAY` на паузе | очередь команд |
-| `netserver.cpp` | веб-сервер + ws; `applyPending()` — единственная точка применения маршрутов и смены режима. ВАЖНО: `NetServer::loop()` выполняется в задаче дисплея (DspTask, `NETSERVER_LOOP1` не определён) — из него НЕЛЬЗЯ трогать плеер: команды `setsource`/`setsink`/`mode`/`newmode` только складываются в pending-флаги, применяет их `netserver.applyPending()` из главного лупа (`main.cpp loop()`, до `player.loop()`) |
+| `netserver.cpp` | веб-сервер + ws; `applyPending()` — единственная точка применения маршрутов, смены режима и паузы настроек (`setts`). ВАЖНО: `NetServer::loop()` выполняется в задаче дисплея (DspTask, `NETSERVER_LOOP1` не определён) — из него НЕЛЬЗЯ трогать плеер: команды `setsource`/`setsink`/`mode`/`newmode` только складываются в pending-флаги, применяет их `netserver.applyPending()` из главного лупа (`main.cpp loop()`, до `player.loop()`) |
+
+**«Тормоз» страницы настроек (18.12.2026).** Команда ws `setts=OPEN/CLOSE`:
+открытие страницы настроек ставит воспроизведение на паузу (`PR_STOP`/`PR_PLAY`
+с запоминанием `resumePlay` — звук возвращается только если играл), уход со
+страницы возвращает звук. OPEN шлётся фронтендом в момент клика по кнопке
+«настройки» (до навигации); повторный OPEN перепривязывает ws-сокет
+(`s_settingsClient`) и отменяет отложенный возврат; страховка при disconnect
+«своего» сокета — отложенный возврат через 3 с (`s_settingsResumeAt`,
+проверка в `applyPending()`). В `Player::_stop()` при sink=LOCAL добавлена
+очистка DMA (`i2s_zero_dma_buffer(I2S_NUM_0)`) — хвост аудио в DMA-буфере
+больше не доигрывает после стопа. Скрипты морды живут в SPIFFS: заливка
+через /webboard, после заливки — Ctrl+F5 (кеш на год).
 
 ---
 
