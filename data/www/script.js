@@ -391,36 +391,6 @@ function sliderInput(sl, command){
   fillSlider(sl);
 }
 
-//алиса
-/*
-function handleWiFiData(fileData) {
-  if (!fileData) return;
-  var lines = fileData.split('\n');
-  for(var i = 0;i < lines.length;i++){
-    let line = lines[i].split('\t');
-    if(line.length==2){
-      getId("ssid"+i).value=line[0].trim();
-      getId("pass"+i).attr('data-pass', line[1].trim());
-    }
-  }
-}
-*/
-//Функция handleWiFiData. Важный момент: у неё жёсткая проверка line.length==2 — строки с тремя //колонками она проигнорирует, так что без правки форма перестанет подхватывать даже ssid и пароль из //нового файла. Замена:
-
-function handleWiFiData(fileData) {
-  if (!fileData) return;
-  var lines = fileData.split('\n');
-  for(var i = 0;i < lines.length;i++){
-    let line = lines[i].split('\t');
-    // было: if(line.length==2){  — строки с третьей колонкой отбрасывались
-    if(line.length>=2){                                     // <-- ИЗМЕНЕНО: >=2
-      getId("ssid"+i).value=line[0].trim();
-      getId("pass"+i).attr('data-pass', line[1].trim());
-      let lbl=getId("label"+i);                             // <-- ДОБАВЛЕНО: дескриптор
-      if(lbl) lbl.value=(line.length>2?line[2].trim():"");  // третьей колонки может не быть
-    }
-  }
-}
 
 function getWiFi(path){
   var xhr = new XMLHttpRequest();
@@ -470,25 +440,97 @@ function fillWifiList(list){
   sel.classList.remove("hidden");
 }
 
-//алиса: выбор сети из скана → в свободный credential-ряд
+
+//алиса: пустой ряд в хвост списка + фокус на ssid
+function wifiAddRow(){
+  const list = getId("wifilist");
+  if(!list) return;
+  const idx = list.querySelectorAll(".credential").length;
+  list.insertAdjacentHTML("beforeend", wifiRowHTML(idx, "", "", ""));
+  wireWifiRows();
+  const rows = list.querySelectorAll(".credential");
+  const row = rows[rows.length-1];
+  row.scrollIntoView({behavior:'smooth', block:'center'});
+  row.getElementsByTagName("input")[0].focus();
+}
+
+//алиса: выбор из скана — существующая сеть → фокус на её ряд, новая → ряд в хвост
 function pickWifi(sel){
   const ssid = sel.value;
-  sel.selectedIndex = 0;                     // селект возвращается в «— вручную —»
   if(!ssid) return;
-  const rows = document.querySelectorAll("#group_wifi .credential");
   let target = null;
-  for(const row of rows){
-    const inp = row.getElementsByTagName("input");
-    const v = inp[0].value.trim();
-    if(v === ssid){ target = row; break; }   // сеть уже в списке — редактируем её
-    if(!target && v === "") target = row;    // иначе — первый свободный ряд
+  document.querySelectorAll("#group_wifi .credential").forEach(row=>{
+    if(row.getElementsByTagName("input")[0].value.trim() === ssid) target = row;
+  });
+  if(target){
+    target.scrollIntoView({behavior:'smooth', block:'center'});
+    target.getElementsByTagName("input")[1].focus();
+  }else{
+    wifiAddRow();
+    const rows = getId("wifilist").querySelectorAll(".credential");
+    const row = rows[rows.length-1];
+    row.getElementsByTagName("input")[0].value = ssid;
+    row.getElementsByTagName("input")[1].focus();
   }
-  if(!target) target = rows[rows.length - 1]; // всё занято — в последний
-  const inp = target.getElementsByTagName("input");
-  inp[0].value = ssid;
-  inp[1].value = "";
-  inp[1].focus();                            // курсор сразу в пароль
+  sel.selectedIndex = 0;
 }
+
+
+
+
+
+//алиса: шаблон ряда wifi — ssid/pass/label + крестик удаления
+function wifiRowHTML(idx, ssid, pass, label){
+  return `<div class="flex-row credential">
+    <div class="inputwrap">
+      <span class="inputtitle">ssid</span>
+      <input type="text" id="ssid${idx}" class="textinput" name="ssid" value="${quoteattr(ssid)}" maxlength="30" autocomplete="off" />
+    </div>
+    <div class="inputwrap">
+      <span class="inputtitle">pass</span>
+      <input type="text" id="pass${idx}" class="textinput" name="pass" value="" placeholder="**********" maxlength="40" autocomplete="off" readonly="readonly" data-pass="${quoteattr(pass)}" onfocus="this.removeAttribute('readonly')" />
+    </div>
+    <div class="inputwrap">
+      <span class="inputtitle">label</span>
+      <input type="text" id="label${idx}" value="${quoteattr(label)}" maxlength="15" placeholder="Короткое имя" />
+    </div>
+    <span class="delwifi fb tool" title="Убрать сеть">&#10005;</span>
+  </div>`;
+}
+
+//алиса: навешиваем крестики на все ряды (вызывается после каждого рендера)
+function wireWifiRows(){
+  document.querySelectorAll("#group_wifi .delwifi").forEach(del=>{
+    del.onclick = function(){ del.closest(".credential").remove(); };
+  });
+}
+
+//алиса: рендер списка — только заполненные строки из wifi.csv
+function handleWiFiData(fileData) {
+  const list = getId("wifilist");
+  if(!list) return;
+  list.innerHTML = "";
+  if (!fileData) return;
+  const lines = fileData.split('\n');
+  let idx = 0, html = '';
+  for (let i = 0; i < lines.length; i++){
+    let line = lines[i].split('\t');
+/*
+    if(line.length == 3 && line[0].trim() != ""){
+      html += wifiRowHTML(idx++, line[0].trim(), line[1].trim(), line[2].trim());
+    }
+ */
+    if(line.length >= 2 && line[0].trim() != ""){
+      html += wifiRowHTML(idx++, line[0].trim(), line[1].trim(), line.length>2?line[2].trim():"");
+    }
+    
+
+  }
+  list.innerHTML = html;
+  wireWifiRows();
+}
+
+
 
 function submitWiFi(){
   var output="";
@@ -708,6 +750,8 @@ function continueLoading(mode){
     if(target.classList.contains("navitem")) { getId(target.dataset.target).scrollIntoView({ behavior: 'smooth' }); return; }
     if(target.classList.contains("reset")) { websocket.send("reset="+target.dataset.name); return; }
     if(target.classList.contains("done")) { window.location.href=`http://${hostname}/`; return; }
+    if(target.id == "wifiadd") { wifiAddRow(); return; }
+
     let command = target.dataset.command;
     if (command){
       if(target.classList.contains("local")){
@@ -753,6 +797,10 @@ function continueLoading(mode){
       }else{
         if(target.classList.contains("checkbox")) checkboxClick(target, command);
         if(target.classList.contains("cmdbutton")) { websocket.send(`${command}=1`); }
+        
+
+    
+        
         if(target.classList.contains("modeitem")) changeMode(target);
         if(target.hasClass("pleplay")) playPreview(target.parentElement);
         if(target.classList.contains("play")){
