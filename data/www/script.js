@@ -523,8 +523,32 @@ function submitWiFi(){
   }
 }
 
-
-
+//алиса: live-save wifi — файл сохраняется, плата и страница не трогаются
+function submitWiFiLive(){
+  var output="";
+  var items=document.getElementsByClassName("credential");
+  for (var i = 0; i <= items.length - 1; i++) {
+    var inputs=items[i].getElementsByTagName("input");
+    if(inputs[0].value == "") continue;
+    let ps=inputs[1].value==""?inputs[1].dataset.pass:inputs[1].value;
+    output+=inputs[0].value+"\t"+ps+"\t"+inputs[2].value+"\n";
+  }
+  if(output!=""){
+    let file = new File([output], "tempwifi.csv",{type:"text/plain;charset=utf-8", lastModified:new Date().getTime()});
+    let container = new DataTransfer();
+    container.items.add(file);
+    let fileuploadinput=getId("file-upload");
+    fileuploadinput.files = container.files;
+    var formData = new FormData();
+    formData.append("wifile", fileuploadinput.files[0]);
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST",`http://${hostname}/upload`,true);
+    xhr.send(formData);
+    fileuploadinput.value = '';
+    const btn = document.querySelector('[data-command="wifisave"]');
+    if(btn){ btn.textContent="Saved"; setTimeout(function(){ btn.textContent="Save"; }, 2000); }
+  }
+}
 
 function playItem(target){
   const item = target.attr('attr-id');
@@ -713,7 +737,12 @@ function continueLoading(mode){
             break;
           case "applytz": applyTZ(); break;
           case "wifiexport": window.open(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime()); break;
-          case "wifiupload": submitWiFi(); break;
+         
+//          case "wifiupload": submitWiFi(); break;
+          case "wifiupload": websocket.send("wifireboot=1"); submitWiFi(); break;
+
+         case "wifisave": submitWiFiLive(); break;
+         
           case "reboot": websocket.send("reboot=1"); rebootSystem('Rebooting...'); break;
           case "format": websocket.send("format=1"); rebootSystem('Format SPIFFS. Rebooting...'); break;
           case "reset":  websocket.send("reset=1");  rebootSystem('Reset settings. Rebooting...'); break;
