@@ -134,6 +134,19 @@ function onMessage(event) {
       return;
     }
 
+ /*алиса: wifi scan — список сетей из эфира (шаг 2: склейка фронта)*/
+    if(typeof data.scanlist !== 'undefined'){
+      if(typeof fillWifiList === 'function') fillWifiList(data.scanlist);
+      return;
+    }
+    if(typeof data.wificur !== 'undefined'){
+      const cur = ("" + data.wificur).trim();
+      document.querySelectorAll("#group_wifi .credential").forEach(row=>{
+        const inp = row.getElementsByTagName("input");
+        row.classList.toggle("current", inp[0].value.trim() === cur);
+      });
+      return;
+    }
 
     if(typeof data.payload !== 'undefined'){
       data.payload.forEach(item=> {
@@ -457,6 +470,25 @@ function fillWifiList(list){
   sel.classList.remove("hidden");
 }
 
+//алиса: выбор сети из скана → в свободный credential-ряд
+function pickWifi(sel){
+  const ssid = sel.value;
+  sel.selectedIndex = 0;                     // селект возвращается в «— вручную —»
+  if(!ssid) return;
+  const rows = document.querySelectorAll("#group_wifi .credential");
+  let target = null;
+  for(const row of rows){
+    const inp = row.getElementsByTagName("input");
+    const v = inp[0].value.trim();
+    if(v === ssid){ target = row; break; }   // сеть уже в списке — редактируем её
+    if(!target && v === "") target = row;    // иначе — первый свободный ряд
+  }
+  if(!target) target = rows[rows.length - 1]; // всё занято — в последний
+  const inp = target.getElementsByTagName("input");
+  inp[0].value = ssid;
+  inp[1].value = "";
+  inp[1].focus();                            // курсор сразу в пароль
+}
 
 function submitWiFi(){
   var output="";
