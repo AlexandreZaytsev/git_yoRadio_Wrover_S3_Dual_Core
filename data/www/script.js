@@ -680,6 +680,13 @@ function continueLoading(mode){
         websocket.send('getcontrols=1');
         getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());
         websocket.send('getactive=1');
+
+        /*алиса: страница настроек открыта — просим прошивку поставить паузу*/
+        websocket.send('setts=OPEN');
+        window.addEventListener('pagehide', function(){
+          if(websocket && websocket.readyState===1) websocket.send('setts=CLOSE');
+        });
+
         classEach("reset", function(el){ el.innerHTML='<svg viewBox="0 0 16 16" class="fill"><path d="M8 3v5a36.973 36.973 0 0 1-2.324-1.166A44.09 44.09 0 0 1 3.417 5.5a52.149 52.149 0 0 1 2.26-1.32A43.18 43.18 0 0 1 8 3z"/><path d="M7 5v1h4.5C12.894 6 14 7.106 14 8.5S12.894 11 11.5 11H1v1h10.5c1.93 0 3.5-1.57 3.5-3.5S13.43 5 11.5 5h-4z"/></svg>'; });
       });
     }
@@ -757,7 +764,8 @@ function continueLoading(mode){
       if(target.classList.contains("local")){
         switch(command){
           case "toggle": toggleTarget(target, target.dataset.target); break;
-          case "settings": window.location.href=`http://${hostname}/settings.html`; break;
+         // case "settings": window.location.href=`http://${hostname}/settings.html`; break;
+          case "settings": if(websocket && websocket.readyState===1) websocket.send('setts=OPEN'); window.location.href=`http://${hostname}/settings.html`; break;
 
           //case "routes": window.location.href=`http://${hostname}/routes.html`; break;
           case "routes": history.pushState({}, '', '/routes.html'); continueLoading(playMode); break;

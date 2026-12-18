@@ -61,6 +61,13 @@ static volatile int s_changeModePending = -1;
 static volatile bool s_wifiScanActive  = false;  // скан запущен, ждём завершения
 static volatile bool s_wifiSaveReboot  = false;  // после сохранения wifi.csv нужен ребут
 
+//алиса: пауза воспроизведения на время страницы настроек
+static volatile bool  s_settingsOpen = false;  // страница настроек открыта
+static volatile int8_t s_settingsReq = -1;     // -1 = нет запроса, 0 = пауза, 1 = продолжить
+static volatile uint8_t s_settingsClient = 0;  // кто открыл настройки (id ws-клиента)
+static volatile uint32_t s_settingsResumeAt = 0;  // отложенный возврат звука (страховка)
+
+
 bool  shouldReboot  = false;
 #ifdef MQTT_ROOT_TOPIC
 //Ticker mqttplaylistticker;
@@ -380,6 +387,28 @@ void NetServer::applyPending() {
     int m = s_changeModePending;  s_changeModePending = -1;
     config.changeMode(m);
   }
+
+//алиса: отложенный возврат — страница настроек не переподключилась за 3 с
+  if (s_settingsResumeAt != 0 && (int32_t)(millis() - s_settingsResumeAt) >= 0) {
+    s_settingsResumeAt = 0;
+    s_settingsOpen = false;
+    s_settingsReq = 1;
+  }
+
+  //алиса: пауза/продолжение со страницы настроек
+  if (s_settingsReq >= 0) {
+    int req = s_settingsReq;  s_settingsReq = -1;
+    if (req == 0) {
+      netserver.resumePlay = player.isRunning();   // запомнили, играл ли до входа
+      if (netserver.resumePlay) player.sendCommand({PR_STOP, 0});
+    } else {
+      if (netserver.resumePlay) player.sendCommand({PR_PLAY, -config.lastStation()});
+      netserver.resumePlay = false;
+    }
+  }
+
+
+
 }
 
 
@@ -553,6 +582,36 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
       //алиса: wifi (шаг Б2) — сохранение списка с последующим ребутом (Save & Reboot)
       if (strcmp(_wscmd, "wifireboot") == 0) { s_wifiSaveReboot = true; return; }
 
+      //алиса: пауза воспроизведения на время страницы настроек
+      /*
+      if (strcmp(_wscmd, "setts") == 0) {
+        if (strcmp(_wsval, "OPEN") == 0 && !s_settingsOpen) {
+          s_settingsOpen = true;
+          s_settingsClient = clientId;    // запомнили, чья страница открыта
+          s_settingsReq = 0;              // применится в applyPending()
+        } else if (strcmp(_wsval, "CLOSE") == 0 && s_settingsOpen) {
+          s_settingsOpen = false;
+          s_settingsReq = 1;
+        }
+        return;
+      }
+*/
+      if (strcmp(_wscmd, "setts") == 0) {
+        if (strcmp(_wsval, "OPEN") == 0) {
+          s_settingsClient = clientId;      // перепривязываемся к актуальному сокету
+          s_settingsResumeAt = 0;           // отложенный возврат отменён — страница жива
+          if (!s_settingsOpen) {            // паузу ставим только при первом OPEN
+            s_settingsOpen = true;
+            s_settingsReq = 0;
+          }
+        } else if (strcmp(_wsval, "CLOSE") == 0 && s_settingsOpen) {
+          s_settingsOpen = false;
+          s_settingsResumeAt = 0;
+          s_settingsReq = 1;
+        }
+        return;
+      }
+
 
       if(cmd.exec(_wscmd, _wsval, clientId)){
         return;
@@ -701,7 +760,20 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
 void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
   switch (type) {
     case WS_EVT_CONNECT: /*netserver.requestOnChange(STARTUP, client->id()); */if (config.store.audioinfo) Serial.printf("[WEBSOCKET] client #%lu connected from %s\n", client->id(), config.ipToStr(client->remoteIP())); break;
-    case WS_EVT_DISCONNECT: if (config.store.audioinfo) Serial.printf("[WEBSOCKET] client #%lu disconnected\n", client->id()); break;
+//    case WS_EVT_DISCONNECT: if (config.store.audioinfo) Serial.printf("[WEBSOCKET] client #%lu disconnected\n", client->id()); break;
+    case WS_EVT_DISCONNECT:
+        if (config.store.audioinfo) Serial.printf("[WEBSOCKET] client #%lu disconnected\n", client->id());
+        //алиса: страница настроек не прислала CLOSE — снимаем паузу принудительно
+        //if (s_settingsOpen) { s_settingsOpen = false; s_settingsReq = 1; }
+        //if (s_settingsOpen && client->id() == s_settingsClient) { s_settingsOpen = false; s_settingsReq = 1; }
+         if (s_settingsOpen && client->id() == s_settingsClient) {
+          //алиса: не возвращаем звук сразу — настройки мог открыть новый сокет.
+          // Даём 3 секунды на переподключение; не вернулся — значит вкладка закрыта.
+          s_settingsResumeAt = millis() + 3000;
+        }
+        
+        
+        break;
     case WS_EVT_DATA: netserver.onWsMessage(arg, data, len, client->id()); break;
     case WS_EVT_PONG:
     case WS_EVT_ERROR:

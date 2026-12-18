@@ -172,6 +172,14 @@ void Player::_stop(bool alreadyStopped){
   #endif
   setDefaults();
   if(!alreadyStopped) stopSong();
+
+//алиса: вычищаем DMA-буфер — хвост звука в I2S доигрывает после STOP,
+  // обнуляем его, чтобы тишина наступала мгновенно. Только на локальном выходе:
+  // при sink=BT_A2DP тракт уходит в Bluetooth, там DMA не при чём.
+  if (audioroute::sink() == audioroute::AudioSink::LOCAL) i2s_zero_dma_buffer(I2S_NUM_0);
+
+
+
   netserver.requestOnChange(BITRATE, 0);
   display.putRequest(DBITRATE);
   display.putRequest(PSTOP);
