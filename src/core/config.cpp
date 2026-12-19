@@ -141,7 +141,14 @@ void Config::_setupVersion(){
     case 5:
         saveValue(&store.audioSource, (uint8_t)0);
         saveValue(&store.audioSink,   (uint8_t)0);
-        break;      
+        break; 
+        
+        
+    case 6: //алиса: btname/btlabel — миграция с версии 6 на 7
+      saveValue(store.btname, "Mifa_A20", sizeof(store.btname), true, true);  // force: в хвосте EEPROM нули
+      saveValue(store.btlabel, "MIFA", sizeof(store.btlabel), true, true);
+      break;
+
     default:
       break;
   }
@@ -471,6 +478,21 @@ void Config::setWeatherKey(const char *val){
   display.putRequest(NEWMODE, CLEAR);
   display.putRequest(NEWMODE, PLAYER);
 }
+
+//алиса: имя BT-цели и лейбл из морды. Санитизация: непечатные и управляющие
+//(в т.ч. \r\n — иначе ломаем ASCII-протокол UART) заменяются пробелом,
+// потолок 32 символа задаёт сам буфер. Пустое имя -> дефолт.
+void Config::setBt(const char* nm, const char* lb){
+  char n[33], l[17];
+  strlcpy(n, nm ? nm : "", sizeof(n));
+  strlcpy(l, lb ? lb : "", sizeof(l));
+  for (char* p = n; *p; p++) if ((unsigned char)*p < 0x20 || *p == 0x7F) *p = ' ';
+  for (char* p = l; *p; p++) if ((unsigned char)*p < 0x20 || *p == 0x7F) *p = ' ';
+  if (!strlen(n)) strlcpy(n, "Mifa_A20", sizeof(n));
+  saveValue(store.btname, n, sizeof(store.btname));    // запишет только при изменении
+  saveValue(store.btlabel, l, sizeof(store.btlabel));
+}
+
 void Config::setSDpos(uint32_t val){
   if (getMode()==PM_SDCARD){
     sdResumePos = 0;
@@ -636,6 +658,9 @@ void Config::setDefaults() {
 
   store.audioSource = 0;
   store.audioSink = 0;
+  
+  strlcpy(store.btname, "Mifa_A20", sizeof(store.btname));
+  strlcpy(store.btlabel, "MIFA", sizeof(store.btlabel));
 
   eepromWrite(EEPROM_START, store);
 }

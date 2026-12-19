@@ -7,7 +7,7 @@
 #include <EEPROM.h>
 #include "../displays/widgets/widgetsconfig.h" //BitrateFormat
 
-#define EEPROM_SIZE       768
+#define EEPROM_SIZE       1024 // 768
 #define EEPROM_START      500
 #define EEPROM_START_IR   0
 #define EEPROM_START_2    10
@@ -30,7 +30,7 @@
   #define ESP_ARDUINO_3 1
 #endif
 
-#define CONFIG_VERSION  6    // было 5
+#define CONFIG_VERSION  7 //6    // было 5
 
 enum playMode_e      : uint8_t  { PM_WEB=0, PM_SDCARD=1 };
 
@@ -136,6 +136,11 @@ struct config_t
 
   uint8_t audioSource = 0;   // 0=RADIO 1=SD (2=BT потом)
   uint8_t audioSink   = 0;   // 0=LOCAL (1=BT потом)
+
+//алиса: BT-цель для BT_OUT (этап 9, шаг 4). Длина имени 32 — с запасом для
+  //колонок/наушников; лейбл 16 — как у wifi.csv. Хвост после миграции — дефолты.
+  char      btname[33];
+  char      btlabel[17];
 
 };
 
@@ -264,6 +269,9 @@ class Config {
     void setSntpOne(const char *val);
     void setShowweather(bool val);
     void setWeatherKey(const char *val);
+
+    void setBt(const char* nm, const char* lb);
+
     void setSDpos(uint32_t val);
 #if IR_PIN!=255
     void setIrBtn(int val);

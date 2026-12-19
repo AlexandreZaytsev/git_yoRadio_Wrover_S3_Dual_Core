@@ -148,6 +148,17 @@ function onMessage(event) {
       return;
     }
 
+    //алиса: BT-цель (этап 9, шаг 8) — подтверждение сохранения из морды
+    if(typeof data.savedbt !== 'undefined'){
+      const btn = document.querySelector('[data-command="btsave"]');
+      if(btn){
+        if(!btn.dataset.label) btn.dataset.label = btn.textContent;
+        btn.textContent = "Saved";
+        setTimeout(function(){ btn.textContent = btn.dataset.label; }, 2000);
+      }
+      return;
+    }
+
     if(typeof data.payload !== 'undefined'){
       data.payload.forEach(item=> {
         setupElement(item.id, item.value);
@@ -795,6 +806,12 @@ function continueLoading(mode){
 
          case "wifisave": submitWiFiLive(); break;
          
+          case "btsave":
+            //алиса: "имя|лейбл"; '|' в значениях запрещаем на клиенте — это разделитель
+            websocket.send(`setbt=${getId("btname").value.replace(/\|/g," ")}|${getId("btlabel").value.replace(/\|/g," ")}`);
+            break;
+
+
           case "reboot": websocket.send("reboot=1"); rebootSystem('Rebooting...'); break;
           case "format": websocket.send("format=1"); rebootSystem('Format SPIFFS. Rebooting...'); break;
           case "reset":  websocket.send("reset=1");  rebootSystem('Reset settings. Rebooting...'); break;

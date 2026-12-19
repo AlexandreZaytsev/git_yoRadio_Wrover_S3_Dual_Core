@@ -1,5 +1,5 @@
 // ============================================================
-// main.cpp — тест 06, этап 9 (шаг 1): Wrover, два режима роли
+// main.cpp — этап 9 (шаг 4): Wrover, два режима роли
 // (совмещает тест 04 [SINK] и тест 05 [SOURCE] в одной прошивке)
 //
 //   SINK (по умолчанию, как тест 04):
@@ -8,7 +8,8 @@
 //     S3 DOUT(45) --> I2S_NUM_1 SLAVE|RX --> кольцо --> ASRC --> A2DP source --> колонка
 //
 // Роли несовместимы — активна ровно одна. Переключение по UART от S3,
-// протокол v1: PING/PONG, BTOUT 1/0, STAT, EVT MODE=SRC/SINK.
+// протокол v1: PING/PONG, BTOUT 1/0, STAT, EVT MODE=SRC/SINK,
+// шаг 4: + BTNAME=<имя> — имя BT-цели; ACK «OK BTNAME <имя>».
 // Переключение — рестартом (горячее падает в btc_av_is_connected):
 // роль в RTC_NOINIT-памяти переживает ESP.restart(), чистится питанием.
 // Такты шины всегда от S3 — роли I2S не меняются в обоих режимах.
@@ -18,8 +19,14 @@
 // по притоку до коннекта, автоподстраивается регулятором уровня кольца
 // (цель 2048) и мгновенно пересеивается при смене частоты станции
 // (2 окна подряд с отклонением >2%).
-
-// СТАТУС: РАБОЧИЙ (этап 9, шаг 1 завершён 2026-12-05).
+//
+// ШАГ 4: имя BT-цели настраивается из вебморды S3. Приём BTNAME= — в любой
+// роли (сохранение без рестарта), применение — при следующем старте
+// a2dp_source: Bluedroid берёт имя до старта стека, смена на лету не работает.
+// Хранение — Preferences (NVS, namespace btsrc), переживает питание;
+// фолбэк при пустом NVS — SRC_BT_DEFAULT ("Mifa_A20").
+//
+// СТАТУС: РАБОЧИЙ (этап 9, шаг 1 завершён 2026-12-05; шаг 4 — сборка).
 // Оба плеча подтверждены в бою с S3: SINK (телефон -> S3) и SOURCE
 // (S3 -> Mifa), рестарт-переключение BTOUT 1/0 — 5 циклов без крэшей.
 // ГЛАВНЫЙ РЕЗУЛЬТАТ: найден дефект — глобальный объект
@@ -41,13 +48,15 @@
 #include "esp_gap_bt_api.h"
 #include "esp_bt_device.h"
 
+#include <Preferences.h>                 // алиса: NVS — имя BT-цели переживает питание
+
 // BCLK=26<-S3(38), LRC=25<-S3(39), DOUT=23->S3(47), DIN(22)<-S3 DOUT(45)
 
 #define I2S_PORT   I2S_NUM_0     // тракт к S3 — не трогаем
 #define SRC_PORT   I2S_NUM_1     // приём от S3 (тест 05)
 const uint32_t SAMPLE_RATE = 44100;
 const char* SINK_BT_NAME = "yoRadio_Wrover_Sink";
-const char* SRC_BT_NAME  = "Mifa_A20";    // имя колонки, как вещается в эфире
+//const char* SRC_BT_NAME  = "Mifa_A20";    // имя колонки, как вещается в эфире
 
 // ---------- режимы ----------
 enum WMode : uint8_t { WM_SINK = 0, WM_SOURCE = 1 };
@@ -70,6 +79,12 @@ static volatile uint32_t wrPos = 0, rdPos = 0;
 static volatile uint32_t stDrops = 0, stIns = 0, stSkip = 0;
 
 BluetoothA2DPSink a2dp_sink;
+
+//алиса: имя BT-цели для A2DP-источника (этап 9, шаг 4). NVS-хранилище
+//открывается один раз в setup(), до старта BT-стека.
+const char* SRC_BT_DEFAULT = "Mifa_A20"; // фолбэк, если NVS пуст
+static char srcName[33] = "Mifa_A20";
+static Preferences btPrefs;
 
 static inline uint32_t ringAvail() { return wrPos - rdPos; }
 
@@ -357,6 +372,25 @@ static void handleCmd(const char* line) {
                    ((mode == WM_SOURCE) ? srcConnected : sinkConnected) ? 1 : 0);
     return;
   }
+
+  //алиса: имя BT-цели от S3. Сохраняем в NVS, ACK нужен ретраю на стороне S3.
+  //Работает в обеих ролях: сохранить можно во время игры радио в BT_OUT,
+  //применится при следующем старте a2dp_source (имя должно стоять до старта стека).
+  if (!strncmp(line, "BTNAME=", 7)) {
+    char nm[33];
+    strlcpy(nm, line + 7, sizeof(nm));    // жёсткий потолок 32 символа
+    for (char* p = nm; *p; p++)           // подстраховка: непечатные -> пробел
+      if ((unsigned char)*p < 0x20 || *p == 0x7F) *p = ' ';
+    if (strcmp(nm, srcName)) {            // пишем только при изменении — бережём флеш
+      strlcpy(srcName, nm, sizeof(srcName));
+      btPrefs.putString("name", srcName);
+      Serial.printf("[BT] srcName updated: %s\n", srcName);
+    }
+    Serial1.printf("OK BTNAME %s\n", srcName);
+    return;
+  }
+
+
   Serial1.printf("ERR UNKNOWN\n");
 }
 
@@ -396,6 +430,10 @@ void setup() {
 
   delay(300);
   Serial1.begin(115200, SERIAL_8N1, UART_FROM_MASTER_RX, UART_TO_MASTER_TX);
+  
+  btPrefs.begin("btsrc", false);                       // namespace btsrc, R/W
+  btPrefs.getString("name", srcName, sizeof(srcName)); // ключа нет — останется дефолт
+  Serial.printf("[BT] srcName=%s\n", srcName);
 
   installI2S0();
   installI2S1();   // ставим один раз на всё время жизни — задачи гейтятся флагами
@@ -420,7 +458,9 @@ xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5,  NULL, 1); // в S3 �
 
     a2dp_source->set_on_connection_state_changed(onSrcState);
     a2dp_source->set_auto_reconnect(true);
-    a2dp_source->start(SRC_BT_NAME, get_data_frames);
+//    a2dp_source->start(SRC_BT_NAME, get_data_frames);
+    a2dp_source->start(srcName, get_data_frames);
+
     mode = WM_SOURCE;
     Serial.println("[MODE] boot in SOURCE (RTC)");
     Serial1.println("EVT MODE=SRC");

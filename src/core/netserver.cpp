@@ -15,6 +15,7 @@
 #include "../displays/dspcore.h"
 #include "../displays/widgets/widgetsconfig.h" //BitrateFormat
 #include "audioroute.h"
+#include "wrlink.h"
 
 #if DSP_MODEL==DSP_DUMMY
 #define DUMMYDISPLAY
@@ -561,6 +562,28 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         websocket.text(clientId, rbuf);
         return;
       }
+
+      //алиса: BT-цель для BT_OUT (этап 9, шаг 4) — отдаём морде текущие значения
+      if (strcmp(_wscmd, "getbt") == 0) {
+        char bbuf[96]; // локальный буфер: wsBuf занят очередью в другой задаче
+        snprintf(bbuf, sizeof(bbuf), "{\"btname\":\"%s\",\"btlabel\":\"%s\"}",
+                 config.store.btname, config.store.btlabel);
+        websocket.text(clientId, bbuf);
+        return;
+      }
+      //алиса: сохранение из морды. _wsval: "имя|лейбл" — '|' разделитель,
+      // пробелы в имени колонки разрешены, parseWsCommand отрезает только первый пробел
+      if (strcmp(_wscmd, "setbt") == 0) {
+        char nm[33], lb[17];
+        char *sep = strchr(_wsval, '|');
+        if (sep) { *sep = '\0'; strlcpy(nm, _wsval, sizeof(nm)); strlcpy(lb, sep + 1, sizeof(lb)); }
+        else     { strlcpy(nm, _wsval, sizeof(nm)); lb[0] = '\0'; }
+        config.setBt(nm, lb);                       // санитизация + сохранение
+        wrlink::sendBtname(config.store.btname);    // уехало в Wrover, ретрай внутри wrlink
+        websocket.text(clientId, "{\"savedbt\":1}");
+        return;
+      }
+
       if (strcmp(_wscmd, "setsource") == 0) { s_routeSrcPending  = atoi(_wsval); return; }
       if (strcmp(_wscmd, "setsink")   == 0) { s_routeSinkPending = atoi(_wsval); return; }
 

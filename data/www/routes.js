@@ -5,16 +5,38 @@
 var routeState = { source: -1, sink: -1 };
 var routeTimer = null;
 
+var btFetched = false;
+
+// алиса: BT-цель (этап 9, шаг 8) — запрашиваем один раз, когда ws открылся
+function btMaybeFetch(){
+  if(btFetched) return;
+  if(typeof websocket !== 'undefined' && websocket && websocket.readyState === 1){
+    websocket.send('getbt=1');
+    btFetched = true;
+  }
+}
+
 function routesInit(){
   if(routeTimer) clearInterval(routeTimer);
   document.querySelectorAll('#routetable td.rcell').forEach(function(cell){
     cell.addEventListener('click', routeCellClick);
   });
+
+document.querySelector('[data-command="btsave"]').addEventListener('click', function(){
+    websocket.send(`setbt=${getId("btname").value.replace(/\|/g," ")}|${getId("btlabel").value.replace(/\|/g," ")}`);
+  });
+
+
   routeTimer = setInterval(routePoll, 2000);
   routePoll();
+
+  btMaybeFetch();
 }
 
 function routePoll(){
+
+    btMaybeFetch();
+
   if(typeof websocket !== 'undefined' && websocket && websocket.readyState === 1){
     websocket.send('getroute=1');
   }
