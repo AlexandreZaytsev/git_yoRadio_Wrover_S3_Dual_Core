@@ -67,6 +67,8 @@ static volatile bool  s_settingsOpen = false;  // страница настро�
 static volatile int8_t s_settingsReq = -1;     // -1 = нет запроса, 0 = пауза, 1 = продолжить
 static volatile uint8_t s_settingsClient = 0;  // кто открыл настройки (id ws-клиента)
 static volatile uint32_t s_settingsResumeAt = 0;  // отложенный возврат звука (страховка)
+//алиса: BT-скан (этап 9, шаг 2) — флаг «список уже разослан ws-клиентам»
+static volatile bool s_btListSent = false;
 
 
 bool  shouldReboot  = false;
@@ -440,7 +442,7 @@ void NetServer::loop() {
                                       : audioroute::AudioSink::LOCAL);
     }
     if (srcPending >= 0) {
-      audioroute::setSource((audioroute::AudioSource)srcPending);
+      audioroute::setSource((audioroute::AudioSource)s_routeSrcPending);
     }
     netserver.requestOnChange(ROUTE, 0);
   }  
@@ -463,6 +465,27 @@ void NetServer::loop() {
       sendScanList(n > 0 ? n : 0);   // 0 и FAILED шлём пустой список — селект честно скроется
       WiFi.scanDelete();
     }
+  }
+
+//алиса: BT-скан (этап 9, шаг 2) — готовый список рассылаем один раз
+  if (wrlink::scanReady() && !s_btListSent) {
+    s_btListSent = true;
+    char bl[1100];
+    size_t off = (size_t)snprintf(bl, sizeof(bl), "{\"btlist\":[");
+    for (int i = 0; i < wrlink::scanCount(); i++) {
+      String safe = wrlink::scanName(i);
+      safe.replace("\"", "'");
+      const char* comma = i ? "," : "";
+      int need = snprintf(NULL, 0, "%s{\"mac\":\"%s\",\"name\":\"%s\"}",
+                          comma, wrlink::scanMac(i), safe.c_str());
+      if (need < 0 || off + (size_t)need + 3 > sizeof(bl)) break;
+      off += (size_t)snprintf(bl + off, sizeof(bl) - off,
+               "%s{\"mac\":\"%s\",\"name\":\"%s\"}",
+               comma, wrlink::scanMac(i), safe.c_str());
+    }
+    snprintf(bl + off, sizeof(bl) - off, "]}");
+    Serial.printf("[BTSCAN] list sent: %d devices\n", wrlink::scanCount());
+    websocket.textAll(bl);
   }
 
   switch (importRequest) {
@@ -583,6 +606,34 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         websocket.text(clientId, "{\"savedbt\":1}");
         return;
       }
+
+      /*
+      //алиса: BT-скан эфира (мостик шага 1 -> 2, протокол v1.1) — проброс команды в Wrover.
+      //Результаты скана Wrover шлёт сам (BTDEV=.../BTSCAN DONE), rxTask их печатает в монитор.
+      //Список устройств в bt.csv — следующий этап шага 2; сейчас просто запускаем и смотрим логи.
+      if (strcmp(_wscmd, "btscan") == 0) {
+        wrlink::sendBtscan();
+        websocket.text(clientId, "{\"btscan\":1}");
+        return;
+      }
+*/
+//алиса: BT-скан на Wrover (этап 9, шаги 1–2) — мостик ws -> UART.
+      //Перед стартом чистим таблицу и сбрасываем флаг рассылки: новый скан — новый список.
+      if (strcmp(_wscmd, "btscan") == 0) {
+        wrlink::scanClear();
+        s_btListSent = false;
+        wrlink::sendBtscan();
+        websocket.text(clientId, "{\"btscan\":1}");
+        return;
+      }
+      //алиса: выбор BT-цели по MAC (этап 9, шаг 2) — уезжает в Wrover, ретрай внутри wrlink
+      if (strcmp(_wscmd, "btmac") == 0) {
+        wrlink::sendBtmac(_wsval);
+        websocket.text(clientId, "{\"btmac\":1}");
+        return;
+      }
+
+
 
       if (strcmp(_wscmd, "setsource") == 0) { s_routeSrcPending  = atoi(_wsval); return; }
       if (strcmp(_wscmd, "setsink")   == 0) { s_routeSinkPending = atoi(_wsval); return; }
@@ -903,7 +954,7 @@ void handleIndex(AsyncWebServerRequest * request) {
       request->arg("pass").c_str(),
       request->arg("label").c_str());
 //Одно косвенное место: глянь в netserver.h, что nsBuf вмещает хотя бы ~90 символов — новая строка максимально занимает 85. Скорее всего, там запас есть (в буфер пишутся и строки плейлиста), но проверить стоит.      
-      
+        
         request->redirect("/");
         config.saveWifiFromNextion(netserver.nsBuf);
         return;

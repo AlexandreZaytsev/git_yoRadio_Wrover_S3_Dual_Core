@@ -26,13 +26,26 @@
 // Хранение — Preferences (NVS, namespace btsrc), переживает питание;
 // фолбэк при пустом NVS — SRC_BT_DEFAULT ("Mifa_A20").
 //
-// СТАТУС: РАБОЧИЙ (этап 9, шаг 1 завершён 2026-12-05; шаг 4 — сборка).
-// Оба плеча подтверждены в бою с S3: SINK (телефон -> S3) и SOURCE
-// (S3 -> Mifa), рестарт-переключение BTOUT 1/0 — 5 циклов без крэшей.
-// ГЛАВНЫЙ РЕЗУЛЬТАТ: найден дефект — глобальный объект
-// BluetoothA2DPSource ломал SINK-роль (доказано бисекцией). Решение:
-// source создаётся через new только в SOURCE-ветке setup().
-// Детали и известные ограничения — в README теста.
+// ШАГ 1 ПРОТОКОЛА v1.1 (BT-скан эфира): S3 шлёт BTSCAN=1 -> GAP-дискавери
+// ~10 с (8 слотов по 1.28 с), только в SOURCE и только когда скан не идёт.
+// Найденные устройства копятся в таблицу (дедуп по MAC, максимум 16),
+// uartTask выгружает их строками BTDEV=MAC|имя (имя может быть пустым),
+// в конце — BTSCAN DONE n. Плюс BTMAC=xx:xx:xx:xx:xx:xx — MAC активной
+// цели: сохраняется в NVS (ключ "mac"), ACK «OK BTMAC <mac>».
+// ОГРАНИЧЕНИЕ (честно): MAC пока хранится, но в подключении не применяется —
+// коннект идёт по имени (библиотека ESP32-A2DP сама делает поиск);
+// приоритет MAC из NVS — следующий шаг. Подмена колбэка GAP безопасна:
+// первичный поиск давно отработал, reconnect идёт по MAC, но новое
+// подключение ПО ИМЕНИ после первого скана недоступно.
+// Скан параллельно стримингу — возможны краткие подрывы звука.
+//
+// СТАТУС: РАБОЧИЙ (этап 9, шаги 1–8 завершены, приёмка шага 8 — 2026-12-19;
+// шаг 1 протокола v1.1 — сборка). Оба плеча подтверждены в бою с S3:
+// SINK (телефон -> S3) и SOURCE (S3 -> Mifa), рестарт-переключение
+// BTOUT 1/0 — 5 циклов без крэшей. ГЛАВНЫЙ РЕЗУЛЬТАТ: найден дефект —
+// глобальный объект BluetoothA2DPSource ломал SINK-роль (доказано
+// бисекцией). Решение: source создаётся через new только в SOURCE-ветке
+// setup(). Детали и известные ограничения — в README.
 
 // ============================================================
 
@@ -85,6 +98,9 @@ BluetoothA2DPSink a2dp_sink;
 const char* SRC_BT_DEFAULT = "Mifa_A20"; // фолбэк, если NVS пуст
 static char srcName[33] = "Mifa_A20";
 static Preferences btPrefs;
+//алиса (шаг 1 v1.1): MAC активной BT-цели, NVS ключ "mac". Пока хранится
+//и репортится, в коннекте не применяется (коннект по имени библиотеки).
+static char srcMac[18] = "";
 
 static inline uint32_t ringAvail() { return wrPos - rdPos; }
 
@@ -351,6 +367,122 @@ static void startSinkMode() {
   ESP.restart();
 }
 
+// ================= шаг 1 (v1.1): BT-скан эфира, SOURCE-only =================
+// S3 шлёт BTSCAN=1 -> GAP-дискавери ~10 c (8 слотов по 1.28 c).
+// Найденные устройства копим в таблицу (дедуп по MAC, максимум 16),
+// строки BTDEV=MAC|имя выгружает uartTask; в конце — BTSCAN DONE n.
+// ВАЖНО: esp_bt_gap_register_callback подменяет колбэк ESP32-A2DP.
+// Безопасно: первичный поиск по имени давно отработал, reconnect идёт
+// по MAC. Но новое подключение ПО ИМЕНИ после первого скана недоступно —
+// reconnect спасает. Скан параллельно стримингу — возможны подрывы звука.
+
+#define BTSCAN_MAX 16
+struct BtDevRec { uint8_t mac[6]; char name[33]; };
+static BtDevRec s_devs[BTSCAN_MAX];
+static uint8_t  s_devCnt = 0;              // найдено (пишет BT-задача)
+static uint8_t  scanCnt   = 0;             // выгружено в UART (пишет uartTask)
+static volatile bool s_scanning = false;
+static bool     s_gapCbInstalled = false;
+static bool     s_doneSent = false;
+static bool     s_scanReq = false;         // скан хоть раз запускался — без этого DONE не шлём
+
+static bool s_macSeen(const uint8_t* m) {
+  for (uint8_t i = 0; i < s_devCnt; i++)
+    if (!memcmp(s_devs[i].mac, m, 6)) return true;
+  return false;
+}
+
+static void onDevFound(const uint8_t* mac, const char* nm, uint8_t nmLen) {
+  if (!nmLen || s_macSeen(mac) || s_devCnt >= BTSCAN_MAX) return;
+  BtDevRec* r = &s_devs[s_devCnt];
+  memcpy(r->mac, mac, 6);
+  uint8_t n = (nmLen < 32) ? nmLen : 32;
+  memset(r->name, 0, sizeof(r->name));
+  memcpy(r->name, nm, n);
+  r->name[n] = 0;
+  for (char* q = r->name; *q; q++)
+    if (*q == '|' || (unsigned char)*q < 0x20 || *q == 0x7F) *q = ' ';
+  s_devCnt++;
+  Serial.printf("[BT] dev found: %02x:%02x:%02x:%02x:%02x:%02x %s\n",
+                mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], r->name);
+}
+
+// имя из EIR: AD-структуры, тип 0x08 (shortened name) / 0x09 (complete name).
+// Без зависимости от esp_bt_gap_get_dev_name_from_eir — парсим сами.
+static const char* eirName(const uint8_t* eir, int eirLen, uint8_t* outLen) {
+  const uint8_t* p = eir;
+  int rem = eirLen;
+  while (rem >= 2) {
+    int l = p[0], t = p[1];
+    if (l < 1 || l + 1 > rem) break;
+    if ((t == 0x08 || t == 0x09) && l >= 2) {
+      *outLen = (uint8_t)(l - 1);
+      return (const char*)(p + 2);
+    }
+    rem -= l + 1;
+    p += l + 1;
+  }
+  return NULL;
+}
+
+static void scanGapCb(esp_bt_gap_cb_event_t ev, esp_bt_gap_cb_param_t* p) {
+  if (ev == ESP_BT_GAP_DISC_RES_EVT) {
+    for (int i = 0; i < p->disc_res.num_prop; i++) {
+      const esp_bt_gap_dev_prop_t* pr = &p->disc_res.prop[i];
+      if (pr->type == ESP_BT_GAP_DEV_PROP_BDNAME && pr->len > 0 && pr->val) {
+        onDevFound(p->disc_res.bda, (const char*)pr->val, (uint8_t)pr->len);
+      } else if (pr->type == ESP_BT_GAP_DEV_PROP_EIR && pr->val) {
+        uint8_t nl = 0;
+        const char* nm = eirName((const uint8_t*)pr->val, pr->len, &nl);
+        if (nm && nl) onDevFound(p->disc_res.bda, nm, nl);
+      }
+    }
+  } else if (ev == ESP_BT_GAP_DISC_STATE_CHANGED_EVT) {
+    if (p->disc_st_chg.state == ESP_BT_GAP_DISCOVERY_STOPPED) {
+      s_scanning = false;                   // uartTask дошлёт хвост и пошлёт DONE
+      Serial.printf("[BT] discovery stopped, found=%u\n", s_devCnt);
+    }
+  }
+}
+/*
+static void flushScan() {
+  while (scanCnt < s_devCnt) {
+    const BtDevRec* r = &s_devs[scanCnt];
+    char mac[18];
+    snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x",
+             r->mac[0], r->mac[1], r->mac[2], r->mac[3], r->mac[4], r->mac[5]);
+    Serial1.printf("BTDEV=%s|%s\n", mac, r->name);
+    Serial.printf("[BT] -> %s|%s\n", mac, r->name);
+    scanCnt = scanCnt + 1;
+  }
+  if (!s_scanning && s_devCnt > 0 && scanCnt == s_devCnt && !s_doneSent) {
+    Serial1.printf("BTSCAN DONE %u\n", s_devCnt);
+    Serial.printf("[BT] BTSCAN DONE %u\n", s_devCnt);
+    s_doneSent = true;
+  }
+}
+*/
+static void flushScan() {
+  while (scanCnt < s_devCnt) {
+    const BtDevRec* r = &s_devs[scanCnt];
+    char mac[18];
+    snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x",
+             r->mac[0], r->mac[1], r->mac[2], r->mac[3], r->mac[4], r->mac[5]);
+    Serial1.printf("BTDEV=%s|%s\n", mac, r->name);
+    Serial.printf("[BT] -> %s|%s\n", mac, r->name);
+    scanCnt = scanCnt + 1;
+  }
+  //алиса: DONE уходит после любого завершённого скана, включая пустой (found=0).
+  //Гейт s_scanReq не даёт слать DONE 0 спонтанно до первого BTSCAN=1.
+  if (s_scanReq && !s_scanning && scanCnt == s_devCnt && !s_doneSent) {
+    Serial1.printf("BTSCAN DONE %u\n", s_devCnt);
+    Serial.printf("[BT] BTSCAN DONE %u\n", s_devCnt);
+    s_doneSent = true;
+  }
+}
+
+
+
 // ================= UART: протокол v1 =================
 static void handleCmd(const char* line) {
   if (!strcmp(line, "PING")) { Serial1.println("PONG"); return; }
@@ -390,6 +522,52 @@ static void handleCmd(const char* line) {
     return;
   }
 
+  //алиса (шаг 1 v1.1): MAC активной BT-цели от S3. Формат строго
+  //xx:xx:xx:xx:xx:xx (17 символов, разделитель ':'). В любой роли:
+  //сохранить можно всегда, применится при следующем старте SOURCE.
+  if (!strncmp(line, "BTMAC=", 6)) {
+    const char* m = line + 6;
+    bool ok = (strlen(m) == 17);
+    if (ok) {
+      for (int i = 0; ok && i < 17; i++) {
+        char c = m[i];
+        if (i % 3 == 2) ok = (c == ':');
+        else ok = ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+      }
+    }
+    if (!ok) { Serial1.println("ERR BTMAC"); return; }
+    if (strcmp(m, srcMac)) {              // пишем только при изменении — бережём флеш
+      strlcpy(srcMac, m, sizeof(srcMac));
+      btPrefs.putString("mac", srcMac);
+      Serial.printf("[BT] srcMac updated: %s\n", srcMac);
+    }
+    Serial1.printf("OK BTMAC %s\n", srcMac);
+    return;
+  }
+
+  //алиса (шаг 1 v1.1): старт GAP-скана. Только SOURCE и только один за раз;
+  //в SINK роль-приёмник эфир не сканирует — ERR.
+  if (!strcmp(line, "BTSCAN=1")) {
+    if (mode != WM_SOURCE || s_scanning) { Serial1.println("ERR BTSCAN"); return; }
+    if (!s_gapCbInstalled) {
+      esp_err_t rg = esp_bt_gap_register_callback(scanGapCb);
+      Serial.printf("[BT] gap cb register=%d\n", (int)rg);
+      if (rg != ESP_OK) { Serial1.println("ERR BTSCAN"); return; }
+      s_gapCbInstalled = true;
+    }
+    s_devCnt = 0; scanCnt = 0; s_doneSent = false;
+    esp_err_t d = esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, 8, 0); // 8*1.28с ~ 10с
+    if (d == ESP_OK) {
+      s_scanning = true;
+      s_scanReq = true;                     // теперь DONE в конце обязан уйти, даже с нулём
+      Serial.println("[BT] discovery started (~10s)");
+      Serial1.println("OK BTSCAN");
+    } else {
+      Serial.printf("[BT] discovery start err=%d\n", (int)d);
+      Serial1.println("ERR BTSCAN");
+    }
+    return;
+  }
 
   Serial1.printf("ERR UNKNOWN\n");
 }
@@ -411,6 +589,9 @@ static void uartTask(void*) {
       }
       if (n < sizeof(line) - 1) line[n++] = c;
     }
+    //алиса (шаг 1 v1.1): выгрузка результатов скана — из задачи UART,
+    //чтобы BT-колбэк не смешивался с UART-выводом. Только в SOURCE.
+    if (mode == WM_SOURCE) flushScan();
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
@@ -434,6 +615,8 @@ void setup() {
   btPrefs.begin("btsrc", false);                       // namespace btsrc, R/W
   btPrefs.getString("name", srcName, sizeof(srcName)); // ключа нет — останется дефолт
   Serial.printf("[BT] srcName=%s\n", srcName);
+  btPrefs.getString("mac", srcMac, sizeof(srcMac));    // ключа нет — останется пустым
+  if (srcMac[0]) Serial.printf("[BT] srcMac=%s (пока не применяется в коннекте)\n", srcMac);
 
   installI2S0();
   installI2S1();   // ставим один раз на всё время жизни — задачи гейтятся флагами
@@ -474,7 +657,7 @@ xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5,  NULL, 1); // в S3 �
     a2dp_sink.set_avrc_metadata_attribute_mask(ESP_AVRC_MD_ATTR_TITLE | ESP_AVRC_MD_ATTR_ARTIST);
     a2dp_sink.set_avrc_metadata_callback(onAvrcMeta);
 
-    Serial.printf("[MEM] до BT: heap=%lu internal=%lu\n",
+    Serial.printf("[MEM] до BT: heap=%u internal=%u\n",
                   ESP.getFreeHeap(),
                   heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 
@@ -485,7 +668,9 @@ xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5,  NULL, 1); // в S3 �
     a2dp_sink.start(SINK_BT_NAME);
 
 
-     esp_err_t nm = esp_bt_dev_set_device_name(SINK_BT_NAME);
+     //esp_err_t nm = esp_bt_dev_set_device_name(SINK_BT_NAME);
+     esp_err_t nm = esp_bt_gap_set_device_name(SINK_BT_NAME);
+
     Serial.printf("[BT] set_name=%d (%s)\n", (int)nm, SINK_BT_NAME);
     
 // решающий тест: вручную объявляем себя в эфире
@@ -500,7 +685,7 @@ xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5,  NULL, 1); // в S3 �
 
 
 
-    Serial.printf("[MEM] после BT: heap=%lu internal=%lu ctrl=%d bluedroid=%d\n",
+    Serial.printf("[MEM] после BT: heap=%u internal=%u ctrl=%d bluedroid=%d\n",
                   ESP.getFreeHeap(),
                   heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
                   (int)esp_bt_controller_get_status(),

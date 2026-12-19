@@ -8,10 +8,21 @@
    Этап 9, шаг 4: sendBtname() — имя BT-цели, шлётся сразу,
    ретрай раз в 2 с до ACK «OK BTNAME» (вентиль s_statSeen);
    META TITLE/ARTIST — метаданные трека от SINK-роли.
+
+   Этап 9, шаги 1–2 (протокол v1.1): BT-скан — sendBtscan() шлёт
+   BTSCAN=1; приём BTDEV=MAC|имя копится в таблицу (дедуп по MAC);
+   BTSCAN DONE снимает активность и ставит флаг готовности; страховка
+   по таймауту 15 с, если DONE потерялся (Wrover перегрузился).
+   sendBtmac() — MAC активной цели, ретрай раз в 2 с до ACK «OK BTMAC».
+   Список живёт в RAM до ребута: скан — операция «здесь и сейчас»,
+   постоянные цели хранятся в NVS Wrover (BTNAME + BTMAC).
    ============================================================ */
 
-#include "wrlink.h"
 #include "options.h"
+#include <Arduino.h>      // Serial, Serial1, millis, SERIAL_8N1
+#include <cstring>        // strlen, strncmp, strcmp, strchr, memcpy
+#include <ctype.h>        // isxdigit
+#include "wrlink.h"
 
 namespace wrlink {
 
@@ -25,6 +36,29 @@ static uint32_t s_lastPoll = 0;            // момент последнего 
 static char s_btname[33] = "";
 static volatile bool s_btnamePending = false;
 static uint32_t s_lastBtnameMs = 0;
+
+/* этап 9, шаги 1–2: таблица результатов BT-скана (протокол v1.1) */
+struct BtDev { char mac[18]; char name[33]; };
+static BtDev s_scan[16];
+static int   s_scanCnt = 0;
+static volatile bool s_scanActive = false;        // скан запущен, ждём DONE/ERR/таймаут
+static volatile bool s_scanReady  = false;        // DONE получен — список готов к выдаче
+static uint32_t s_scanStartMs = 0;
+
+/* этап 9, шаг 2: MAC активной цели — ретрай раз в 2 с до ACK «OK BTMAC» */
+static char s_btmac[18] = "";
+static volatile bool s_btmacPending = false;
+static uint32_t s_lastBtmacMs = 0;
+
+static bool macValid(const char* m) {
+  if (!m || strlen(m) != 17) return false;
+  for (int i = 0; i < 17; i++) {
+    char c = m[i];
+    if (i % 3 == 2) { if (c != ':') return false; }
+    else if (!isxdigit((unsigned char)c)) return false;
+  }
+  return true;
+}
 
 /* этап 9, шаг 4: метаданные BT (TITLE/ARTIST) и уведомление о смене BT_OUT */
 static char s_artist[40], s_title[48];
@@ -65,6 +99,35 @@ static void rxTask(void*) {
 
          if (!strncmp(line, "OK BTNAME", 9)) s_btnamePending = false;
 
+          // этап 9, шаги 1–2: приём результатов скана (протокол v1.1)
+          if (!strncmp(line, "BTDEV=", 6)) {
+            const char* p = line + 6;
+            const char* sep = strchr(p, '|');
+            if (sep && s_scanCnt < 16) {
+              char mac[18], nm[33];
+              size_t ml = (size_t)(sep - p);
+              if (ml > 0 && ml < sizeof(mac)) {
+                memcpy(mac, p, ml); mac[ml] = 0;
+                strlcpy(nm, sep + 1, sizeof(nm));
+                for (char* q = nm; *q; q++)                 // '|' и непечатные -> пробел
+                  if (*q == '|' || (unsigned char)*q < 0x20 || *q == 0x7F) *q = ' ';
+                int hit = -1;
+                for (int i = 0; i < s_scanCnt; i++)         // дедуп по MAC
+                  if (!strcmp(s_scan[i].mac, mac)) { hit = i; break; }
+                if (hit >= 0) strlcpy(s_scan[hit].name, nm, sizeof(s_scan[hit].name));
+                else {
+                  strlcpy(s_scan[s_scanCnt].mac,  mac, sizeof(s_scan[s_scanCnt].mac));
+                  strlcpy(s_scan[s_scanCnt].name, nm,  sizeof(s_scan[s_scanCnt].name));
+                  s_scanCnt++;
+                }
+              }
+            }
+          }
+          if (!strncmp(line, "BTSCAN DONE", 11)) { s_scanActive = false; s_scanReady = true; }
+          if (!strncmp(line, "ERR BTSCAN", 10))  s_scanActive = false;
+
+          if (!strncmp(line, "OK BTMAC", 8)) s_btmacPending = false;
+
           n = 0;
         }
         continue;
@@ -77,6 +140,19 @@ static void rxTask(void*) {
                 Serial1.printf("BTNAME=%s\n", s_btname);
              }
 
+
+    // этап 9, шаг 2: ретрай BTMAC, вентиль тот же — не спамить, пока Wrover молчит
+    if (s_btmacPending && s_statSeen && millis() - s_lastBtmacMs > 2000) {
+      s_lastBtmacMs = millis();
+      Serial1.printf("BTMAC=%s\n", s_btmac);
+    }
+
+    // этап 9, шаги 1–2: страховка по таймауту — если BTSCAN DONE потерялся
+    // (Wrover перегрузился, строка съедена), снимаем активность сами
+    if (s_scanActive && millis() - s_scanStartMs > 15000) {
+      s_scanActive = false;
+      Serial.println("[WRLINK] BTSCAN timeout, flag cleared");
+    }
 
     // бут S3: пока Wrover не сообщил свой режим — опрашиваем раз в 2 с.
     // Если Wrover обесточен, опрос просто продолжается: включится — ответит.
@@ -130,7 +206,33 @@ void sendBtname(const char* name) {
   Serial.printf("[WRLINK] -> BTNAME %s\n", s_btname);
 }
 
+// этап 9, шаги 1–2: BT-скан (протокол v1.1)
+void sendBtscan() {
+  if (s_scanActive) { Serial.println("[WRLINK] BTSCAN already active, ignored"); return; }
+  s_scanActive = true;
+  s_scanReady = false;
+  s_scanStartMs = millis();
+  Serial.println("[WRLINK] -> BTSCAN 1");
+  Serial1.println("BTSCAN=1");
+}
 
+void scanClear()            { s_scanCnt = 0; s_scanReady = false; }
+bool scanReady()            { return s_scanReady; }
+int  scanCount()            { return s_scanCnt; }
+const char* scanMac(int i)  { return (i >= 0 && i < s_scanCnt) ? s_scan[i].mac  : ""; }
+const char* scanName(int i) { return (i >= 0 && i < s_scanCnt) ? s_scan[i].name : ""; }
+
+void sendBtmac(const char* mac) {
+  char m[18];
+  strlcpy(m, mac ? mac : "", sizeof(m));
+  for (char* p = m; *p; p++)                       // непечатные обрезают строку
+    if ((unsigned char)*p < 0x20 || *p == 0x7F) { *p = 0; break; }
+  if (!macValid(m)) { Serial.printf("[WRLINK] BTMAC bad format: '%s'\n", m); return; }
+  strlcpy(s_btmac, m, sizeof(s_btmac));
+  s_btmacPending = true;
+  s_lastBtmacMs = millis();
+  Serial1.printf("BTMAC=%s\n", s_btmac);
+  Serial.printf("[WRLINK] -> BTMAC %s\n", s_btmac);
+}
 
 } // namespace wrlink
-
