@@ -69,7 +69,8 @@ static volatile uint8_t s_settingsClient = 0;  // кто открыл настр
 static volatile uint32_t s_settingsResumeAt = 0;  // отложенный возврат звука (страховка)
 //алиса: BT-скан (этап 9, шаг 2) — флаг «список уже разослан ws-клиентам»
 static volatile bool s_btListSent = false;
-
+//алиса (Б1): кеш последнего JSON скана — опоздавшие клиенты могут запросить его сами
+static char s_btScanJson[1100] = "";
 
 bool  shouldReboot  = false;
 #ifdef MQTT_ROOT_TOPIC
@@ -156,7 +157,10 @@ void NetServer::chunkedHtmlPage(const String& contentType, AsyncWebServerRequest
   //алиса
   //  response->addHeader("Cache-Control","max-age=31536000");
   // списки, которые правят из веб-морды, — без кеша; остальное можно в длинный
-    bool nocache = (strcmp(path, SSIDS_PATH) == 0 || strcmp(path, TMP_PATH) == 0 || strcmp(path, PLAYLIST_PATH) == 0);
+//    bool nocache = (strcmp(path, SSIDS_PATH) == 0 || strcmp(path, TMP_PATH) == 0 || strcmp(path, PLAYLIST_PATH) == 0);
+    bool nocache = (strcmp(path, SSIDS_PATH) == 0 || strcmp(path, TMP_PATH) == 0 || strcmp(path, PLAYLIST_PATH) == 0 || strcmp(path, BTLIST_PATH) == 0);
+
+
     response->addHeader("Cache-Control", nocache ? "no-cache" : "max-age=31536000");
 
   request->send(response);
@@ -471,7 +475,12 @@ void NetServer::loop() {
   if (wrlink::scanReady() && !s_btListSent) {
     s_btListSent = true;
     char bl[1100];
-    size_t off = (size_t)snprintf(bl, sizeof(bl), "{\"btlist\":[");
+
+//    size_t off = (size_t)snprintf(bl, sizeof(bl), "{\"btlist\":[");
+    size_t off = (size_t)snprintf(bl, sizeof(bl), "{\"btscanlist\":[");
+
+
+
     for (int i = 0; i < wrlink::scanCount(); i++) {
       String safe = wrlink::scanName(i);
       safe.replace("\"", "'");
@@ -484,8 +493,19 @@ void NetServer::loop() {
                comma, wrlink::scanMac(i), safe.c_str());
     }
     snprintf(bl + off, sizeof(bl) - off, "]}");
+    strlcpy(s_btScanJson, bl, sizeof(s_btScanJson));   // алиса (Б1): кеш для опоздавших
     Serial.printf("[BTSCAN] list sent: %d devices\n", wrlink::scanCount());
     websocket.textAll(bl);
+  }
+
+//алиса (Б2): CONN=1/0 от Wrover -> всем клиентам морды
+  {
+    int8_t cs;
+    if (wrlink::connPending(cs)) {
+      char cbuf[16];
+      snprintf(cbuf, sizeof(cbuf), "{\"conn\":%d}", (int)cs);
+      websocket.textAll(cbuf);
+    }
   }
 
   switch (importRequest) {
@@ -498,6 +518,19 @@ void NetServer::loop() {
       importRequest = IMDONE;
       if (s_wifiSaveReboot) { s_wifiSaveReboot = false; shouldReboot = true; }
       break;
+
+      case IMBT:
+      //алиса (Б1): импорт bt.csv — TMP→BTLIST_PATH, список перечитывается в RAM.
+      //Без ребута: цели — данные, не настройки подключения.
+      if (SPIFFS.exists(TMP_PATH)) {
+        if (SPIFFS.exists(BTLIST_PATH)) SPIFFS.remove(BTLIST_PATH);
+        SPIFFS.rename(TMP_PATH, BTLIST_PATH);
+        config.initBtList();
+        Serial.printf("[BT] bt.csv imported, targets: %u\n", config.btCount);
+      }
+      importRequest = IMDONE;
+      break;
+
 
 
     default:      break;
@@ -634,6 +667,74 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
       }
 
 
+      // алиса (Б1): повторная выдача последнего скана — страница перезагрузилась
+      // и пропустила одноразовую рассылку
+      if (strcmp(_wscmd, "getbtscan") == 0) {
+        websocket.text(clientId, strlen(s_btScanJson) ? s_btScanJson : "{\"btscanlist\":[]}");
+        return;
+      }
+
+      // NetServer::loopлиса (Б1): сохранённые BT-цели. Список шлём по записям: один JSON
+      // на все 10 строк не влезает в стековый буфер, каждая запись — отдельно.
+      if (strcmp(_wscmd, "getbtlist") == 0) {
+        for (uint8_t i = 0; i < config.btCount; i++) {
+          char bbuf[160];
+          snprintf(bbuf, sizeof(bbuf),
+                   "{\"btitem\":{\"mac\":\"%s\",\"name\":\"%s\",\"label\":\"%s\",\"active\":%d}}",
+                   config.bttargets[i].mac, config.bttargets[i].name, config.bttargets[i].label,
+                   strcasecmp(config.store.btmac, config.bttargets[i].mac) == 0 ? 1 : 0);
+          websocket.text(clientId, bbuf);
+        }
+        char ebuf[24];
+        snprintf(ebuf, sizeof(ebuf), "{\"btend\":%u}", config.btCount);
+        websocket.text(clientId, ebuf);
+        return;
+      }
+      // алиса (Б1): добавить/обновить цель: "mac|имя|лейбл" (имя и лейбл могут быть пустыми)
+      if (strcmp(_wscmd, "btadd") == 0) {
+        char m[18], n[33], l[16];
+        char *sep = strchr(_wsval, '|');
+        if (sep) {
+          *sep = '\0';
+          char *sep2 = strchr(sep + 1, '|');
+          if (sep2) { *sep2 = '\0'; strlcpy(n, sep + 1, sizeof(n)); strlcpy(l, sep2 + 1, sizeof(l)); }
+          else      { strlcpy(n, sep + 1, sizeof(n)); l[0] = '\0'; }
+        } else { strlcpy(m, _wsval, sizeof(m)); n[0] = '\0'; l[0] = '\0'; }
+        strlcpy(m, _wsval, sizeof(m));
+        for (char* p = m; *p; p++) *p = tolower(*p);
+        bool ok = (strlen(m) == 17) && config.btAdd(m, n, l);
+        websocket.text(clientId, ok ? "{\"btadded\":1}" : "{\"btadded\":0}");
+        return;
+      }
+      // алиса (Б1): удалить цель по MAC
+      if (strcmp(_wscmd, "btdel") == 0) {
+        config.btDel(_wsval);
+        websocket.text(clientId, "{\"btdel\":1}");
+        return;
+      }
+      // алиса (Б1): сделать цель активной: "mac|имя|лейбл" — store + уезжает в Wrover.
+      // Реальный коннект по MAC — шаг Б2, пока Wrover только запоминает цель в NVS.
+      if (strcmp(_wscmd, "btconn") == 0) {
+        char m[18], n[33], l[16];
+        char *sep = strchr(_wsval, '|');
+        if (sep) {
+          *sep = '\0';
+          char *sep2 = strchr(sep + 1, '|');
+          if (sep2) { *sep2 = '\0'; strlcpy(n, sep + 1, sizeof(n)); strlcpy(l, sep2 + 1, sizeof(l)); }
+          else      { strlcpy(n, sep + 1, sizeof(n)); l[0] = '\0'; }
+        } else { strlcpy(m, _wsval, sizeof(m)); n[0] = '\0'; l[0] = '\0'; }
+        strlcpy(m, _wsval, sizeof(m));
+        for (char* p = m; *p; p++) *p = tolower(*p);
+        if (config.setBtActive(m, n, l) || strlen(config.store.btmac) == 17) {
+          wrlink::sendBtmac(config.store.btmac);
+          wrlink::sendBtconn(config.store.btmac);  // Б2: и сразу коннект, не только запомнить
+
+          websocket.text(clientId, "{\"btconn\":1}");
+        } else {
+          websocket.text(clientId, "{\"btconn\":0}");
+        }
+        return;
+      }
 
       if (strcmp(_wscmd, "setsource") == 0) { s_routeSrcPending  = atoi(_wsval); return; }
       if (strcmp(_wscmd, "setsink")   == 0) { s_routeSinkPending = atoi(_wsval); return; }
@@ -762,6 +863,7 @@ void NetServer::resetQueue(){
 void handleUpload(AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
   static int freeSpace = 0;
   if(request->url()=="/upload"){
+    /*
     if (!index) {
       if(filename!="tempwifi.csv"){
         //player.sendCommand({PR_STOP, 0});
@@ -777,7 +879,24 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
 
       request->_tempFile = SPIFFS.open(TMP_PATH , "w");
     }else{
-      
+ */
+    if (!index) {
+      //алиса (Б1): tempbt.csv добавлен к исключениям — не трогаем плейлист,
+      // для обоих csv свободное место SPIFFS не проверяем
+      if(filename!="tempwifi.csv" && filename!="tempbt.csv"){
+        //player.sendCommand({PR_STOP, 0});
+        if(SPIFFS.exists(PLAYLIST_PATH)) SPIFFS.remove(PLAYLIST_PATH);
+        if(SPIFFS.exists(INDEX_PATH)) SPIFFS.remove(INDEX_PATH);
+        if(SPIFFS.exists(PLAYLIST_SD_PATH)) SPIFFS.remove(PLAYLIST_SD_PATH);
+        if(SPIFFS.exists(INDEX_SD_PATH)) SPIFFS.remove(INDEX_SD_PATH);
+      }
+      freeSpace = (filename == "tempwifi.csv" || filename == "tempbt.csv") ? 100000 :
+                  (float)SPIFFS.totalBytes()/100*68 - SPIFFS.usedBytes();
+      request->_tempFile = SPIFFS.open(TMP_PATH , "w");
+    }else{
+
+ 
+
     }
     if (len) {
       if(freeSpace>index+len){
@@ -871,6 +990,7 @@ void handleNotFound(AsyncWebServerRequest * request) {
     DBGVB("[%s] client ip=%s request of %s", __func__, config.ipToStr(request->client()->remoteIP()), request->url().c_str());
     if (strcmp(request->url().c_str(), PLAYLIST_PATH) == 0 || 
         strcmp(request->url().c_str(), SSIDS_PATH) == 0 || 
+        strcmp(request->url().c_str(), BTLIST_PATH) == 0 ||   // алиса (Б1): Export
         strcmp(request->url().c_str(), INDEX_PATH) == 0 || 
         strcmp(request->url().c_str(), TMP_PATH) == 0 || 
         strcmp(request->url().c_str(), PLAYLIST_SD_PATH) == 0 || 
@@ -895,6 +1015,10 @@ void handleNotFound(AsyncWebServerRequest * request) {
         request->send(200);
       } else if (request->hasParam("wifile", true, true)) {
         netserver.importRequest = IMWIFI;
+        request->send(200);
+      } else if (request->hasParam("btfile", true, true)) {
+        //алиса (Б1): импорт bt.csv
+        netserver.importRequest = IMBT;
         request->send(200);
       } else {
         request->send(404);

@@ -50,6 +50,12 @@ static char s_btmac[18] = "";
 static volatile bool s_btmacPending = false;
 static uint32_t s_lastBtmacMs = 0;
 
+/* Б2: императивный коннект — ретрай раз в 2 с до ACK «OK BTCONN» */
+static char s_btconn[18] = "";
+static volatile bool s_btconnPending = false;
+static uint32_t s_lastBtconnMs = 0;
+
+
 static bool macValid(const char* m) {
   if (!m || strlen(m) != 17) return false;
   for (int i = 0; i < 17; i++) {
@@ -63,6 +69,12 @@ static bool macValid(const char* m) {
 /* этап 9, шаг 4: метаданные BT (TITLE/ARTIST) и уведомление о смене BT_OUT */
 static char s_artist[40], s_title[48];
 static volatile bool s_meta = false, s_btoutChanged = false;
+
+
+/* алиса (Б2): событие коннекта A2DP — строки CONN=1/0 от Wrover */
+static volatile int8_t s_connState = -1;
+static volatile bool   s_connPending = false;
+
 
 static void rxTask(void*) {
   static char line[96];  //[64]
@@ -97,6 +109,13 @@ static void rxTask(void*) {
             if (strcmp(a, s_artist)) { strlcpy(s_artist, a, sizeof(s_artist)); s_meta = true; }
           }
 
+          // алиса (Б2): состояние коннекта A2DP-цели (SOURCE: колонка,
+          // SINK: телефон). Одноразовый флаг — заберёт netserver в loop().
+          if (!strncmp(line, "CONN=", 5)) {
+            s_connState = (line[5] == '1') ? 1 : 0;
+            s_connPending = true;
+          }
+
          if (!strncmp(line, "OK BTNAME", 9)) s_btnamePending = false;
 
           // этап 9, шаги 1–2: приём результатов скана (протокол v1.1)
@@ -128,6 +147,16 @@ static void rxTask(void*) {
 
           if (!strncmp(line, "OK BTMAC", 8)) s_btmacPending = false;
 
+          // Б2: подтверждение императивного коннекта. ACK — ретрай снят,
+          // ERR — цель недостижима, тоже снимаем (перезапустить можно ▶-кнопкой)
+          if (!strncmp(line, "OK BTCONN", 9)) s_btconnPending = false;
+          if (!strncmp(line, "ERR BTCONN", 10)) {
+            s_btconnPending = false;
+            Serial.println("[WRLINK] BTCONN rejected by Wrover");
+          }
+
+
+
           n = 0;
         }
         continue;
@@ -145,6 +174,12 @@ static void rxTask(void*) {
     if (s_btmacPending && s_statSeen && millis() - s_lastBtmacMs > 2000) {
       s_lastBtmacMs = millis();
       Serial1.printf("BTMAC=%s\n", s_btmac);
+    }
+
+    // Б2: ретрай BTCONN, вентиль тот же
+    if (s_btconnPending && s_statSeen && millis() - s_lastBtconnMs > 2000) {
+        s_lastBtconnMs = millis();
+        Serial1.printf("BTCONN=%s\n", s_btconn);
     }
 
     // этап 9, шаги 1–2: страховка по таймауту — если BTSCAN DONE потерялся
@@ -190,7 +225,13 @@ bool statSeen()      { return s_statSeen; }
     const char* metaArtist() { return s_artist; }
     const char* metaTitle()  { return s_title; }
     void metaTaken() { s_meta = false; s_artist[0] = 0; s_title[0] = 0; }
-
+ /* алиса (Б2): выдача события коннекта; true — есть непрочитанное событие */
+    bool connPending(int8_t& out) {
+      if (!s_connPending) return false;
+      out = s_connState;
+      s_connPending = false;
+      return true;
+    }
 
 //алиса: имя BT-цели для BT_OUT (этап 9, шаг 4). ASCII-протокол — до \n,
 // непечатные символы заменяем пробелом на всякий случай.
@@ -234,5 +275,23 @@ void sendBtmac(const char* mac) {
   Serial1.printf("BTMAC=%s\n", s_btmac);
   Serial.printf("[WRLINK] -> BTMAC %s\n", s_btmac);
 }
+
+// Б2: принудительный коннект по MAC. Отправка сразу, ретрай раз в 2 с до ACK.
+// Один нюанс протокола: при том же MAC ретрай безопасен (Wrover идемпотентен),
+// при смене цели старый pending перезаписывается — шлём только последнюю команду.
+void sendBtconn(const char* mac) {
+  char m[18];
+  strlcpy(m, mac ? mac : "", sizeof(m));
+  for (char* p = m; *p; p++)
+    if ((unsigned char)*p < 0x20 || *p == 0x7F) { *p = 0; break; }
+  if (!macValid(m)) { Serial.printf("[WRLINK] BTCONN bad format: '%s'\n", m); return; }
+  strlcpy(s_btconn, m, sizeof(s_btconn));
+  s_btconnPending = true;
+  s_lastBtconnMs = millis();
+  Serial1.printf("BTCONN=%s\n", s_btconn);
+  Serial.printf("[WRLINK] -> BTCONN %s\n", s_btconn);
+}
+
+
 
 } // namespace wrlink

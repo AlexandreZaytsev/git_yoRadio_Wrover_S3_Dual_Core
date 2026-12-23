@@ -27,11 +27,16 @@ namespace wrlink {
   // этап 9, шаги 1–2: BT-скан (протокол v1.1)
   void sendBtscan();               // BTSCAN=1: старт скана на Wrover (~10 с)
   void sendBtmac(const char* mac); // BTMAC=xx:xx:.. выбор цели, NVS Wrover
+  void sendBtconn(const char* mac); // Б2: принудительный коннект — разрыв + коннект по MAC
+
   bool scanReady();                // DONE получен — список готов
   int  scanCount();                // сколько устройств в последнем скане (0..16)
   const char* scanMac(int i);      // MAC устройства i ("" вне диапазона)
   const char* scanName(int i);     // имя устройства i ("" вне диапазона)
   void scanClear();                // очистить таблицу и снять флаг готовности
+
+// алиса (Б2): событие коннекта от Wrover (строки CONN=1/0)
+  bool connPending(int8_t& out);   // true — есть непрочитанное событие, out: 1 = коннект, 0 = разрыв
 }
 
 #endif // WRLINK_H
