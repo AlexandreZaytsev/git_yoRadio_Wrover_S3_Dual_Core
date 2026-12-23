@@ -8,8 +8,11 @@
 //     S3 DOUT(45) --> I2S_NUM_1 SLAVE|RX --> кольцо --> ASRC --> A2DP source --> колонка
 //
 // Роли несовместимы — активна ровно одна. Переключение по UART от S3,
-// протокол v1: PING/PONG, BTOUT 1/0, STAT, EVT MODE=SRC/SINK,
-// шаг 4: + BTNAME=<имя> — имя BT-цели; ACK «OK BTNAME <имя>».
+// протокол v1.2: PING/PONG, BTOUT 1/0, STAT, EVT MODE=SRC/SINK,
+// BTNAME=<имя> (ACK «OK BTNAME <имя>»), BTMAC=<mac> (ACK «OK BTMAC <mac>»),
+// BTCONN=<mac> (ACK «OK BTCONN <mac>» / «ERR BTCONN»), BTSCAN=1 (v1.1),
+// CONN=1/0 — событие коннекта/разрыва A2DP (Б2 v1.2, Wrover -> S3, без ACK).
+
 // Переключение — рестартом (горячее падает в btc_av_is_connected):
 // роль в RTC_NOINIT-памяти переживает ESP.restart(), чистится питанием.
 // Такты шины всегда от S3 — роли I2S не меняются в обоих режимах.
@@ -26,28 +29,44 @@
 // Хранение — Preferences (NVS, namespace btsrc), переживает питание;
 // фолбэк при пустом NVS — SRC_BT_DEFAULT ("Mifa_A20").
 //
-// ШАГ 1 ПРОТОКОЛА v1.1 (BT-скан эфира): S3 шлёт BTSCAN=1 -> GAP-дискавери
+// ПРОТОКОЛ v1.1 (BT-скан эфира): S3 шлёт BTSCAN=1 -> GAP-дискавери
 // ~10 с (8 слотов по 1.28 с), только в SOURCE и только когда скан не идёт.
 // Найденные устройства копятся в таблицу (дедуп по MAC, максимум 16),
 // uartTask выгружает их строками BTDEV=MAC|имя (имя может быть пустым),
-// в конце — BTSCAN DONE n. Плюс BTMAC=xx:xx:xx:xx:xx:xx — MAC активной
-// цели: сохраняется в NVS (ключ "mac"), ACK «OK BTMAC <mac>».
-// ОГРАНИЧЕНИЕ (честно): MAC пока хранится, но в подключении не применяется —
-// коннект идёт по имени (библиотека ESP32-A2DP сама делает поиск);
-// приоритет MAC из NVS — следующий шаг. Подмена колбэка GAP безопасна:
-// первичный поиск давно отработал, reconnect идёт по MAC, но новое
-// подключение ПО ИМЕНИ после первого скана недоступно.
-// Скан параллельно стримингу — возможны краткие подрывы звука.
+// в конце — BTSCAN DONE n. Скан параллельно стримингу — возможны
+// краткие подрывы звука (в бою: два скана поверх активного коннекта
+// без разрыва потока). BTMAC=xx:xx:xx:xx:xx:xx — MAC активной цели,
+// сохраняется в NVS (ключ "mac"), ACK «OK BTMAC <mac>».
+//
+// Б2 (v1.2, закрыт 23.12.2026): MAC активен в коннекте.
+// 1) Бут: если в NVS есть MAC — set_auto_reconnect(bda, 10) ДО start():
+//    библиотека ESP32-A2DP коннектится по адресу, после исчерпания попыток
+//    сама падает в скан по имени (нативный фолбэк).
+// 2) BTCONN=<mac> — императивный коннект из морды: сохранение MAC в NVS
+//    (идемпотентно с BTMAC), ACK до рестарта, ESP.restart() в SOURCE;
+//    на буте коннект идёт к новой цели по MAC. Смена цели = рестарт,
+//    публичного disconnect в этой версии библиотеки нет.
+//    В SINK BTCONN= даёт ERR BTCONN (SINK не коннектит исходящее).
+// 3) CONN=1/0 — статус A2DP-коннекта шлётся в обеих ролях из колбэков
+//    onSinkState/onSrcState. S3 рассылает {"conn":1/0} в вебсокет —
+//    статус «играет: …» в морде живое событие, не зависшая надпись.
+//    Библиотека шлёт по два DISCONNECTED при неудачной попытке —
+//    дубликаты {"conn":0} безвредны (дедуп — кандидат на будущее).
+// Подмена колбэка GAP сканом безопасна: reconnect идёт по MAC.
 //
 // СТАТУС: РАБОЧИЙ (этап 9, шаги 1–8 завершены, приёмка шага 8 — 2026-12-19;
-// шаг 1 протокола v1.1 — сборка). Оба плеча подтверждены в бою с S3:
-// SINK (телефон -> S3) и SOURCE (S3 -> Mifa), рестарт-переключение
-// BTOUT 1/0 — 5 циклов без крэшей. ГЛАВНЫЙ РЕЗУЛЬТАТ: найден дефект —
-// глобальный объект BluetoothA2DPSource ломал SINK-роль (доказано
-// бисекцией). Решение: source создаётся через new только в SOURCE-ветке
-// setup(). Детали и известные ограничения — в README.
+// Б2 v1.2 — приёмка 2026-12-23: переключение целей Лайт 2 <-> Mifa_A20
+// из морды, бут-коннект по MAC, звук подтверждён на обеих колонках;
+// CONN=1/0 до морды подтверждён: статус «играет: …» меняется живым
+// событием, разрыв Лайт 2 в бою виден как {"conn":0}).
+// Оба плеча подтверждены в бою с S3: SINK (телефон -> S3) и SOURCE
+// (S3 -> Mifa/Лайт 2), рестарт-переключение BTOUT 1/0 — 5 циклов без
+// крэшей. ГЛАВНЫЙ РЕЗУЛЬТАТ: глобальный объект BluetoothA2DPSource ломал
+// SINK-роль (доказано бисекцией); решение — source через new только
+// в SOURCE-ветке setup(). Детали и известные ограничения — в README.
 
 // ============================================================
+
 
 #include <Arduino.h>
 #include "driver/i2s.h"
@@ -251,11 +270,12 @@ int32_t get_data_frames(Frame *frame, int32_t frame_count) {
 
 // ================= колбэки и драйверы I2S =================
 static void onSinkState(esp_a2d_connection_state_t st, void*) {
-  Serial.printf("[SINK] conn state=%d\n", (int)st);  
-  if (st == ESP_A2D_CONNECTION_STATE_CONNECTED)    sinkConnected = true;
+  Serial.printf("[SINK] conn state=%d\n", (int)st);
+  if (st == ESP_A2D_CONNECTION_STATE_CONNECTED)    { sinkConnected = true;  Serial1.println("CONN=1"); }
   if (st == ESP_A2D_CONNECTION_STATE_DISCONNECTED) {
     sinkConnected = false;
     rdPos = wrPos;                  // сброс буфера — старое не заиграло
+    Serial1.println("CONN=0");
   }
 }
 
@@ -275,7 +295,9 @@ static void onAvrcMeta(uint8_t id, const uint8_t *data) {
 static void onSrcState(esp_a2d_connection_state_t st, void*) {
   if (st == ESP_A2D_CONNECTION_STATE_CONNECTED) {
     srcConnected = true;
-//    s_rd = (s_wr > 2048) ? (s_wr - 2048) : 0;   // читаем с запасом ~46 мс, а не с нуля
+    Serial1.println("CONN=1");      // алиса (Б2): сообщить S3 о коннекте
+
+    //    s_rd = (s_wr > 2048) ? (s_wr - 2048) : 0;   // читаем с запасом ~46 мс, а не с нуля
     s_firstConsume = true;   // при первом запросе кадров обрежем кольцо до хвоста
 
    s_acc = 0;
@@ -286,6 +308,7 @@ static void onSrcState(esp_a2d_connection_state_t st, void*) {
   }
   if (st == ESP_A2D_CONNECTION_STATE_DISCONNECTED) {
     srcConnected = false;
+    Serial1.println("CONN=0");      // алиса (Б2): разрыв — тоже в морду
     s_rd = s_wr;                    // чтение — в свежие данные
     s_acc = 0; s_lastL = 0; s_lastR = 0;
     s_firstConsume = false;
@@ -545,6 +568,34 @@ static void handleCmd(const char* line) {
     return;
   }
 
+    //алиса (Б2, v1.2): принудительный коннект по MAC. Публичного disconnect
+  //в этой версии библиотеки нет, поэтому переключение цели — рестартом,
+  //как уже делает смена роли BTOUT: MAC к этому моменту в NVS, на буте
+  //set_auto_reconnect(bda) скомандует коннект по адресу. Стек поднимается
+  //чистым, без борьбы с внутренней логикой реконнекта.
+  if (!strncmp(line, "BTCONN=", 7)) {
+    const char* m = line + 7;
+    bool ok = (strlen(m) == 17);
+    if (ok) {
+      for (int i = 0; ok && i < 17; i++) {
+        char c = m[i];
+        if (i % 3 == 2) ok = (c == ':');
+        else ok = ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+      }
+    }
+    if (!ok || mode != WM_SOURCE) { Serial1.println("ERR BTCONN"); return; }
+    if (strcmp(m, srcMac)) {              // пишем только при изменении — бережём флеш
+      strlcpy(srcMac, m, sizeof(srcMac));
+      btPrefs.putString("mac", srcMac);
+    }
+    Serial1.printf("OK BTCONN %s\n", srcMac);   // ACK до рестарта — чтобы успел уйти
+    Serial.printf("[BT] BTCONN=%s -> рестарт в SOURCE\n", srcMac);
+    rtcMode = WM_SOURCE;
+    delay(100);
+    ESP.restart();
+    return;
+  }
+
   //алиса (шаг 1 v1.1): старт GAP-скана. Только SOURCE и только один за раз;
   //в SINK роль-приёмник эфир не сканирует — ERR.
   if (!strcmp(line, "BTSCAN=1")) {
@@ -616,7 +667,9 @@ void setup() {
   btPrefs.getString("name", srcName, sizeof(srcName)); // ключа нет — останется дефолт
   Serial.printf("[BT] srcName=%s\n", srcName);
   btPrefs.getString("mac", srcMac, sizeof(srcMac));    // ключа нет — останется пустым
-  if (srcMac[0]) Serial.printf("[BT] srcMac=%s (пока не применяется в коннекте)\n", srcMac);
+//  if (srcMac[0]) Serial.printf("[BT] srcMac=%s (пока не применяется в коннекте)\n", srcMac);
+  if (srcMac[0]) Serial.printf("[BT] srcMac=%s (бут-коннект по MAC активен)\n", srcMac);
+
 
   installI2S0();
   installI2S1();   // ставим один раз на всё время жизни — задачи гейтятся флагами
@@ -641,6 +694,19 @@ xTaskCreatePinnedToCore(readerTask, "rdr",  6144, NULL, 5,  NULL, 1); // в S3 �
 
     a2dp_source->set_on_connection_state_changed(onSrcState);
     a2dp_source->set_auto_reconnect(true);
+
+    //алиса (Б2): MAC из NVS — приоритет. Копируем его в last_connection,
+    //библиотека коннектится по адресу; после исчерпания попыток сама
+    //падает в скан по имени — фолбэк у неё нативный.
+    if (srcMac[0]) {
+      uint8_t bda[6];
+      if (sscanf(srcMac, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
+                 &bda[0], &bda[1], &bda[2], &bda[3], &bda[4], &bda[5]) == 6) {
+        a2dp_source->set_auto_reconnect(bda, 10);
+        Serial.printf("[BT] boot connect by MAC %s\n", srcMac);
+      }
+    }
+
 //    a2dp_source->start(SRC_BT_NAME, get_data_frames);
     a2dp_source->start(srcName, get_data_frames);
 
