@@ -38,13 +38,21 @@ PlatformIO-клоны Arduino-сборки [ёРадио Releases v0.9.693](http
 
 | Прошивка | Каталог | env | Плата | COM |
 |---|---|---|---|---|
-| ёрадио, основная | корень репозитория | `master_i2s_s3` | ESP32-S3 DevKitC-1 | COM3 |
+| ёрадио, основная | корень репозитория | `master_i2s_s3_pcb1` / `master_i2s_s3_pcb2` | ESP32-S3 DevKitC-1 | COM3 |
 | BT-плечо (Wrover, A2DP sink + I2S-слейв) | `tests/04_wrover_slave_a2dp_ring` | `wrover_a2dp` | ESP32-Wrover | COM4 |
-| BT-плечо (Wrover, двухрежимное: A2DP sink+source) — БОЕВАЯ | `wrover-firmware` | `wrover_dual` | ESP32-Wrover | COM4 |
+| BT-плечо (Wrover, двухрежимное: A2DP sink+source) — БОЕВАЯ | `wrover-firmware` | `wrover_dual_pcb1` / `wrover_dual_pcb2` | ESP32-Wrover | COM4 |
 | BT-плечо (архив: прародитель боевой, с 05.12.2026 не собирать) | `tests/06_wrover_dual_mode` | `wrover_dual` | ESP32-Wrover | COM4 |
 
 С 05.12.2026 боевая Wrover-прошивка живёт в подпроекте `wrover-firmware/`
 (выделена из теста 06; пути в ini — `../libs` и `../config`). Каталог теста 06 — архив.
+
+С 25.12.2026 — **развилина платы PCB v1/v2**: сборка только через env `*_pcb1`/`*_pcb2`.
+PCB v1 — дисплей ILI9341 (новый конфиг; железо в пути, прошивка не обкатана),
+PCB v2 — дисплей ST7735 (отлаженная). Константы пинов — вилки
+`#if defined(PCB_V1)/PCB_V2` в `config/options_master_s3.h` и
+`config/options_slave_wrover.h`, флаг платы — `-D PCB_V1/V2` в build_flags;
+`build_src_filter` собирает только «свой» дисплей. Откат — тег `pcb_v2_baseline`.
+Подробности и команды — `commands.md`, раздел 1а.
 
 Полные команды сборки/прошивки/мониторов — в `commands.md`. Логи с префиксами
 `[BTSRC]` (адаптация, паузы) и `[RING]` (счётчики) — в мониторе S3 (COM3);
@@ -64,6 +72,25 @@ xls pinout (/docs/dual core youradio Wrover_S3-pinout.xlsx)
 здесь — только доработки под два ядра (два процессора).
 
 ## История изменений
+### 2026-12-25 — развилка платы PCB v1/v2 в софте (до железа)
+- проект собирается под две платы: PCB v1 — дисплей ILI9341 (новый конфиг,
+  железо в пути), PCB v2 — дисплей ST7735 (отлаженная);
+- развилка — в константах пинов: `config/options_master_s3.h` и
+  `config/options_slave_wrover.h` переписаны на вилки `#if defined(PCB_V1)/PCB_V2`;
+- флаги `-D PCB_V1`/`-D PCB_V2` в build_flags, env: `master_i2s_s3_pcb1/pcb2` и
+  `wrover_dual_pcb1/pcb2`; `build_src_filter` собирает только «свой» дисплей
+  (pcb2 перепроверена начисто: ILI9341 исключён);
+- Wrover v1: свободные пины (36/39/34/32/26/27/13/23/5) определены как INPUT
+  до инициализации I2S (рекомендация разработчика PCB v1 — ноги разведены к
+  неиспользуемым интерфейсам, INPUT гасит «антенну»; в v1 I2S разведён на
+  другие ноги, поэтому 26/23 свободны);
+- контрольные сборки 4/4 SUCCESS (25.12.2026, начисто); тег `pcb_v2_baseline` —
+  точка отката конфигов пинов;
+- прошивка не обкатана: боевой прогон v1 — после прихода железа;
+- файлы: config/options_master_s3.h, config/options_slave_wrover.h,
+  platformio.ini, wrover-firmware/platformio.ini, wrover-firmware/src/main.cpp;
+  доки обновлены (commands.md §1а, architecture.md, README, план, отчёт v9).
+
 ### 2026-12-19 — этап 9, шаг 8 закрыт: BT-цель из вебморды
 - имя колонки для маршрута BT_OUT больше не вшито в код: панель «BT-цель» на
   странице маршрутов (routes.html/routes.js), поля btname/btlabel;
