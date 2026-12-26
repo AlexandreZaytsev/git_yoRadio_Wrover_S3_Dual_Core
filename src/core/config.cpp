@@ -585,6 +585,15 @@ void Config::resetSystem(const char *val, uint8_t clientId){
     netserver.requestOnChange(GETCONTROLS, clientId);
     return;
   }
+
+   if (strcmp(val, "wifi") == 0) {
+    // алиса: сброс только списка wifi-сетей — ssid/pass/label/role.
+    // После ребута initNetwork() вернёт false, устройство уйдёт в режим точки доступа.
+    if (SPIFFS.exists(SSIDS_PATH)) SPIFFS.remove(SSIDS_PATH);
+    ESP.restart();
+    return;
+  }
+
   if (strcmp(val, "1") == 0) {
     config.reset();
     return;
@@ -949,6 +958,7 @@ bool Config::parseSsid(const char* line, char* ssid, char* pass) {
 // Формат строки wifi.csv: "ssid<TAB>password[<TAB>label]"
 // Третьей колонки может не быть — старые двухколоночные файлы остаются рабочими.
 //Важно: strlcpy(pass, p2, tmpe2 - p2 + 1) — если пароля нет между двумя табами (пустое поле), пароль станет пустой строкой. Это осознанное поведение: строка с пустым паролем для открытой сети сохранится, но подключиться к ней не выйдет — при желании можно добавить if (pass[0]=='\0') return false;.
+/*
 bool Config::parseSsid(const char* line, char* ssid, char* pass, char* label) {
   if (label) label[0] = '\0';                    // <-- ДОБАВЛЕНО: по умолчанию дескриптор пустой
   char *tmpe = strstr(line, "\t");
@@ -973,6 +983,78 @@ bool Config::parseSsid(const char* line, char* ssid, char* pass, char* label) {
   }
   return true;
 }
+*/
+// Формат строки wifi.csv: "ssid<TAB>pass[<TAB>label[<TAB>role]]"
+// role: "" = source (по умолчанию), "rpt" = repeater. Старые файлы из 1–3 колонок читаются как раньше.
+/*
+bool Config::parseSsid(const char* line, char* ssid, char* pass, char* label, char* role) {
+  if (label) label[0] = '\0';
+  if (role)  role[0]  = '\0';
+  char *tmpe = strstr(line, "\t");
+  if (tmpe == NULL) return false;
+  uint16_t pos = tmpe - line;
+  // 29 (ssid) + 1 + 39 (pass) + 1 + 15 (label) + 1 + 3 (role) + 3 (запас) = 92
+  if (pos > 29 || strlen(line) > 92) return false;
+  memset(ssid, 0, 30);
+  strlcpy(ssid, line, pos + 1);
+  const char* p2 = tmpe + 1;
+  char *tmpe2 = strstr(p2, "\t");
+  memset(pass, 0, 40);
+  if (!tmpe2) {                                  // старый формат: ssid<TAB>pass
+    strlcpy(pass, p2, strlen(p2) + 1);
+    return true;
+  }
+  strlcpy(pass, p2, tmpe2 - p2 + 1);
+  const char* p3 = tmpe2 + 1;
+  char *tmpe3 = strstr(p3, "\t");
+  if (label) {
+    memset(label, 0, 16);
+    size_t n = tmpe3 ? (size_t)(tmpe3 - p3) : strlen(p3);
+    if (n > 15) n = 15;
+    strlcpy(label, p3, n + 1);
+  }
+  if (role && tmpe3) {
+    memset(role, 0, 5);
+    strlcpy(role, tmpe3 + 1, 5);                 // до конца строки
+  }
+  return true;
+}
+*/
+// Формат строки wifi.csv: "ssid<TAB>pass[<TAB>label[<TAB>role]]"
+// role: "" = source (по умолчанию), "rpt" = repeater. Старые файлы из 1–3 колонок читаются как раньше.
+bool Config::parseSsid(const char* line, char* ssid, char* pass, char* label, char* role) {
+  if (label) label[0] = '\0';
+  if (role)  role[0]  = '\0';
+  char *tmpe = strstr(line, "\t");
+  if (tmpe == NULL) return false;
+  uint16_t pos = tmpe - line;
+  // 29 (ssid) + 1 + 39 (pass) + 1 + 15 (label) + 1 + 3 (role) + 3 (запас) = 92
+  if (pos > 29 || strlen(line) > 92) return false;
+  memset(ssid, 0, 30);
+  strlcpy(ssid, line, pos + 1);
+  const char* p2 = tmpe + 1;
+  char *tmpe2 = strstr(p2, "\t");
+  memset(pass, 0, 40);
+  if (!tmpe2) {                                  // старый формат: ssid<TAB>pass
+    strlcpy(pass, p2, strlen(p2) + 1);
+    return true;
+  }
+  strlcpy(pass, p2, tmpe2 - p2 + 1);
+  const char* p3 = tmpe2 + 1;
+  char *tmpe3 = strstr(p3, "\t");
+  if (label) {
+    memset(label, 0, 16);
+    size_t n = tmpe3 ? (size_t)(tmpe3 - p3) : strlen(p3);
+    if (n > 15) n = 15;
+    strlcpy(label, p3, n + 1);
+  }
+  if (role && tmpe3) {
+    memset(role, 0, 5);
+    strlcpy(role, tmpe3 + 1, 5);                 // до конца строки
+  }
+  return true;
+}
+
 
 
 bool Config::saveWifiFromNextion(const char* post){
@@ -1046,13 +1128,20 @@ bool Config::initNetwork() {
     return false;
   }
   // было: char ssidval[30], passval[40];
-  char ssidval[30], passval[40], labelval[16];            // <-- ИЗМЕНЕНО: буфер под дескриптор
+//  char ssidval[30], passval[40], labelval[16];            // <-- ИЗМЕНЕНО: буфер под дескриптор
+  char ssidval[30], passval[40], labelval[16], roleval[5];   // + roleval
+
   uint8_t c = 0;
   while (file.available() && c < 10) {
-    if (parseSsid(file.readStringUntil('\n').c_str(), ssidval, passval, labelval)) {  // <-- ИЗМЕНЕНО: третий аргумент
+//    if (parseSsid(file.readStringUntil('\n').c_str(), ssidval, passval, labelval)) {  // <-- ИЗМЕНЕНО: третий аргумент
+    if (parseSsid(file.readStringUntil('\n').c_str(), ssidval, passval, labelval, roleval)) {
+
+
       strlcpy(ssids[c].ssid, ssidval, 30);
       strlcpy(ssids[c].password, passval, 40);
       strlcpy(ssids[c].label, labelval, 16);              // <-- ДОБАВЛЕНО: сохраняем дескриптор
+      strlcpy(ssids[c].role, roleval, 5);        // + роль
+
       ssidsCount++;
       c++;
     }

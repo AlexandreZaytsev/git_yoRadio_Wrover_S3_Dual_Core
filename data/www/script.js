@@ -514,6 +514,7 @@ function pickWifi(sel){
 
 
 //алиса: шаблон ряда wifi — ssid/pass/label + крестик удаления
+/*
 function wifiRowHTML(idx, ssid, pass, label){
   return `<div class="flex-row credential">
     <div class="inputwrap">
@@ -526,18 +527,59 @@ function wifiRowHTML(idx, ssid, pass, label){
     </div>
     <div class="inputwrap">
       <span class="inputtitle">label</span>
-      <input type="text" id="label${idx}" value="${quoteattr(label)}" maxlength="15" placeholder="Короткое имя" />
+      <input type="text" id="label${idx}" value="${quoteattr(label)}" maxlength="15" placeholder="short name" />
     </div>
-    <span class="delwifi fb tool" title="Убрать сеть">&#10005;</span>
+    <span class="delwifi fb tool" title="remove">&#10005;</span>
+  </div>`;
+}
+*/
+//алиса: шаблон ряда wifi — ssid/pass/label + роль (source/repeater) + крестик удаления
+function wifiRowHTML(idx, ssid, pass, label, role){
+  const rpt = (role === "rpt");
+  return `<div class="flex-row credential">
+    <div class="inputwrap">
+      <span class="inputtitle">ssid</span>
+      <input type="text" id="ssid${idx}" class="textinput" name="ssid" value="${quoteattr(ssid)}" maxlength="30" autocomplete="off" />
+    </div>
+    <div class="inputwrap">
+      <span class="inputtitle">pass</span>
+      <input type="text" id="pass${idx}" class="textinput" name="pass" value="" placeholder="**********" maxlength="40" autocomplete="off" readonly="readonly" data-pass="${quoteattr(pass)}" onfocus="this.removeAttribute('readonly')" />
+    </div>
+    <div class="inputwrap">
+      <span class="inputtitle">label</span>
+      <input type="text" id="label${idx}" value="${quoteattr(label)}" maxlength="15" placeholder="short name" />
+    </div>
+    <span class="wif-role${rpt?" rpt":""}" data-role="${rpt?"rpt":""}" title="role: ${rpt?"repeater":"source"}">&#9679;</span>
+    <span class="delwifi fb tool" title="remove">&#10005;</span>
   </div>`;
 }
 
+
+
 //алиса: навешиваем крестики на все ряды (вызывается после каждого рендера)
+/*
 function wireWifiRows(){
   document.querySelectorAll("#group_wifi .delwifi").forEach(del=>{
     del.onclick = function(){ del.closest(".credential").remove(); };
   });
 }
+*/
+//алиса: навешиваем крестики и тумблеры ролей на все ряды
+function wireWifiRows(){
+  document.querySelectorAll("#group_wifi .delwifi").forEach(del=>{
+    del.onclick = function(){ del.closest(".credential").remove(); };
+  });
+  document.querySelectorAll("#group_wifi .wif-role").forEach(r=>{
+    r.onclick = function(){
+      const toRpt = r.dataset.role !== "rpt";
+      r.dataset.role = toRpt ? "rpt" : "";
+      r.title = toRpt ? "role: repeater" : "role: source";
+      r.classList.toggle("rpt", toRpt);
+    };
+  });
+}
+
+
 
 //алиса: рендер списка — только заполненные строки из wifi.csv
 function handleWiFiData(fileData) {
@@ -555,7 +597,9 @@ function handleWiFiData(fileData) {
     }
  */
     if(line.length >= 2 && line[0].trim() != ""){
-      html += wifiRowHTML(idx++, line[0].trim(), line[1].trim(), line.length>2?line[2].trim():"");
+   //   html += wifiRowHTML(idx++, line[0].trim(), line[1].trim(), line.length>2?line[2].trim():"");
+      html += wifiRowHTML(idx++, line[0].trim(), line[1].trim(), line.length>2?line[2].trim():"", line.length>3?line[3].trim():"");
+
     }
     
 
@@ -577,7 +621,13 @@ function submitWiFi(){
 //    output+=inputs[0].value+"\t"+ps+"\n";
     // было: output+=inputs[0].value+"\t"+ps+"\n";
 //    output+=inputs[0].value+"\t"+ps+"\t"+lb+"\n";  
-   output+=inputs[0].value+"\t"+ps+"\t"+inputs[2].value+"\n";
+
+//output+=inputs[0].value+"\t"+ps+"\t"+inputs[2].value+"\n";
+    const roleEl = items[i].querySelector(".wif-role");
+    const role = roleEl ? roleEl.dataset.role : "";
+    output+=inputs[0].value+"\t"+ps+"\t"+inputs[2].value+"\t"+role+"\n";
+
+
 
   }
   if(output!=""){ // Well, let's say, quack.
@@ -607,7 +657,13 @@ function submitWiFiLive(){
     var inputs=items[i].getElementsByTagName("input");
     if(inputs[0].value == "") continue;
     let ps=inputs[1].value==""?inputs[1].dataset.pass:inputs[1].value;
-    output+=inputs[0].value+"\t"+ps+"\t"+inputs[2].value+"\n";
+    
+ //   output+=inputs[0].value+"\t"+ps+"\t"+inputs[2].value+"\n";
+const roleEl = items[i].querySelector(".wif-role");
+    const role = roleEl ? roleEl.dataset.role : "";
+    output+=inputs[0].value+"\t"+ps+"\t"+inputs[2].value+"\t"+role+"\n";
+
+
   }
   if(output!=""){
     let file = new File([output], "tempwifi.csv",{type:"text/plain;charset=utf-8", lastModified:new Date().getTime()});
@@ -624,6 +680,19 @@ function submitWiFiLive(){
     const btn = document.querySelector('[data-command="wifisave"]');
     if(btn){ btn.textContent="Saved"; setTimeout(function(){ btn.textContent="Save"; }, 2000); }
   }
+}
+
+//алиса: import wifi — выбранный файл уезжает как есть, сервер кладёт его в wifi.csv
+function wifiImportFile(){
+  const fi = getId("file-upload");
+  if(!fi.files.length) return;
+  const formData = new FormData();
+  formData.append("wifile", fi.files[0]);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST",`http://${hostname}/upload`,true);
+  xhr.send(formData);
+  fi.value = '';
+  getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());  // сервер перечитал csv — перерисовываем
 }
 
 function playItem(target){
@@ -701,6 +770,10 @@ function continueLoading(mode){
       document.title = `${yoTitle} - Settings`;
       fetch(`options.html?${yoVersion}`).then(response => response.text()).then(options => {
         getId('content').innerHTML = options; 
+
+        const wifu = getId("file-upload");
+        if(wifu) wifu.addEventListener("change", wifiImportFile);
+
         fetch('logo.svg').then(response => response.text()).then(svg => { 
           getId('logo').innerHTML = svg;
           hideSpinner();
@@ -769,6 +842,10 @@ function continueLoading(mode){
   }else{ // AP mode
     fetch(`options.html?${yoVersion}`).then(response => response.text()).then(options => {
       getId('content').innerHTML = options; 
+
+      const wifu = getId("file-upload");
+      if(wifu) wifu.addEventListener("change", wifiImportFile);
+      
       fetch('logo.svg').then(response => response.text()).then(svg => { 
         getId('logo').innerHTML = svg;
         hideSpinner();
@@ -822,11 +899,11 @@ function continueLoading(mode){
             }
             break;
           case "applytz": applyTZ(); break;
+
           case "wifiexport": window.open(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime()); break;
-         
+          case "wifiimport": getId("file-upload").click(); break;
 //          case "wifiupload": submitWiFi(); break;
           case "wifiupload": websocket.send("wifireboot=1"); submitWiFi(); break;
-
          case "wifisave": submitWiFiLive(); break;
          
           case "btsave":

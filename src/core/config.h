@@ -172,6 +172,7 @@ struct neworkItem
   char ssid[30];
   char password[40];
   char label[16];   // короткий дескриптор, может быть пустым
+  char role[5];   // "" = source, "rpt" = repeater (задел под relay)
 };
 
 
@@ -242,7 +243,9 @@ class Config {
 //алиса 
 //В классе Config меняем сигнатуру парсера — третий аргумент с умолчанием, чтобы старые вызовы parseSsid(line, ssid, pass) продолжали компилироваться:
     //    bool parseSsid(const char* line, char* ssid, char* pass);
-    bool parseSsid(const char* line, char* ssid, char* pass, char* label = nullptr);
+    //bool parseSsid(const char* line, char* ssid, char* pass, char* label = nullptr);
+    bool parseSsid(const char* line, char* ssid, char* pass, char* label = nullptr, char* role = nullptr);
+
 
     bool loadStation(uint16_t station);
     bool initNetwork();
