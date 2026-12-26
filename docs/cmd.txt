@@ -53,6 +53,26 @@ pio device monitor --filter esp32_exception_decoder
 
 
 
+На будущее механику сжатия закрываем одной командой PowerShell в папке data\www — пригодится с Э1, когда начнём менять файлы:
+
+text
+Get-ChildItem data\www -File | Where-Object { $_.Extension -ne '.gz' } | ForEach-Object {
+  $dst = $_.FullName + '.gz'
+  $need = -not (Test-Path $dst) -or ($_.LastWriteTime -gt (Get-Item $dst).LastWriteTime)
+  if ($need) {
+    Write-Host "Сжимаю: $($_.Name)"
+    $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
+    $ms = New-Object System.IO.MemoryStream
+    $gz = New-Object System.IO.Compression.GZipStream($ms, [System.IO.Compression.CompressionLevel]::Optimal)
+    $gz.Write($bytes, 0, $bytes.Length); $gz.Dispose()
+    [System.IO.File]::WriteAllBytes($dst, $ms.ToArray()); $ms.Dispose()
+  } else {
+    Write-Host "Актуально: $($_.Name)"
+  }
+}
+
+проверим даты
+Get-ChildItem data\www -File | Sort-Object LastWriteTime | Select-Object Name,LastWriteTime
 
 
 

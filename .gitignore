@@ -39,5 +39,7 @@
 .vscode/ipch
 ~$*
 
-# секреты: реальный список сетей с паролями — только локально и на устройстве
+# local secrets: wifi (SSID/password) and BT MAC addresses
 data/wifi.csv
+data/bt.csv
+docs/backup/*.csv
