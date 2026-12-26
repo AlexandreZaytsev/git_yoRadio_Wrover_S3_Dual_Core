@@ -242,6 +242,18 @@ curl.exe -v -F "options.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git
 curl.exe -v -F "style.css=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\style.css" http://192.168.4.1/webboard 2>&1 | Select-Object -Last 5
 
 
+веб морда 
+
+curl.exe -F "wifi.csv=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\wifi.csv" http://192.168.1.7/webboard
+
+curl.exe -F "playlist.csv=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\playlist.csv" http://192.168.1.7/webboard
+
+так не работает
+curl.exe -F "bt.csv=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\bt.csv" http://192.168.1.7/webboard
+
+а так работает
+curl.exe -F "btfile=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\bt.csv" http://192.168.1.7/upload
+
 
 ```
 
