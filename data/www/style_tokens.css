@@ -1,0 +1,59 @@
+/* ============================================================
+   yoRadio v9 webui - design tokens (layer above stock theme)
+   Э0: подключение ни к одной странице НЕ выполняется.
+   Значения НЕ дублируются из theme.css - только ссылки var(...),
+   чтобы смена темы продолжала работать.
+   Правила: ключи конфигурации не переименовывать никогда;
+   идентификаторы кода выравнивать только в плановые правки.
+   ============================================================ */
+
+:root {
+  /* --- ШИРИНЫ (И1) - фактические значения из style.css --- */
+  --width-min: 580px;          /* = #content max-width: главная, настройки */
+  --width-max: 960px;          /* = #content.idx max-width: широкие страницы */
+  --content-min: 333px;        /* = body min-width: нижняя граница */
+
+  /* --- ШРИФТ (фактический из style.css) --- */
+  --font-main: Times, "Times New Roman", serif;
+  --font-weight-normal: 400;
+  --font-weight-bold: 700;
+
+  /* --- ЦВЕТА: семантические алиасы к переменным темы --- */
+  /* фон и текст */
+  --c-bg: var(--main-bg-color);            /* фон приложения */
+  --c-section: var(--section-gradient);    /* фон панели/блока */
+  --c-text: var(--main-text-color);        /* основной текст */
+  --c-text-hi: var(--main-hl-color);       /* яркий текст, значения */
+  --c-hover: var(--playlist-hover);        /* наведение строк */
+  --c-row-odd: var(--odd-bg-color);        /* чётные строки таблиц */
+  --c-input-bg: var(--odd-bg-color);       /* фон полей ввода */
+
+  /* акцент (золото) */
+  --c-gold: var(--accent-color);           /* акцент: кнопки, рамки */
+  --c-gold-dark: var(--accent-dark);       /* тёмное золото: нажатие */
+  --c-on-gold: var(--accent-text-color);   /* текст на золоте */
+
+  /* границы и поля ввода */
+  --c-border: var(--section-border);
+  --c-input-border: var(--input-border);
+
+  /* логотип */
+  --c-logo: var(--logo);
+  --c-logo-red: var(--logo-red);
+  --c-logo-shadow: var(--logo-shadow);
+
+  /* служебные */
+  --c-ok: var(--heapbar-color);            /* успех/свободная память */
+
+  /* --- ФОРМА --- */
+  --radius-pill: 16px;        /* кнопки-таблетки (фактический стиль) */
+  --radius-input: 3px;
+  --radius-panel: 12px;
+  --border-width: 1px;
+  --pad-cell: 8px;            /* внутренние отступы ячеек/кнопок */
+  --gap-block: 16px;          /* вертикальный шаг между блоками */
+
+  /* --- СЛОИ (на будущее: модалки, индикаторы маршрута) --- */
+  --z-base: 1;
+  --z-overlay: 10;
+}
