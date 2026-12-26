@@ -1,0 +1,104 @@
+/* ============================================================
+   yoRadio Web UI — Design Tokens (Э0)
+   Единый файл стилевых переменных. ВАЖНО: на этапе Э0 файл
+   НЕ подключается ни к одной странице — визуально ничего
+   не меняется. Точка отсчёта для Э1 и всех последующих этапов.
+   Словарь: docs/yoRadio_v9_webui_glossary.docx
+   Свод:    docs/yoRadio_v9_webui_design_summary.docx
+
+   ПРАВИЛА (по своду v1.1):
+   - Ключи конфигурации устройства здесь не упоминаются и
+     не переименовываются никогда.
+   - Имена переменных ведут себя как термины словаря:
+     русская семантика, латинское написание.
+   - Значения ниже — ПРЕДВАРИТЕЛЬНЫЕ (взяты со скринов).
+     Э1 сверяет их с текущим стилем стоковых страниц.
+
+   === ЦВЕТА ===
+*/
+:root {
+  /* фон и поверхности */
+  --color-bg:            #000000;   /* фон страниц */
+  --color-panel:         #141414;   /* фон блока настроек */
+  --color-panel-border:  #3a3a3a;   /* рамка блока настроек */
+  --color-row:           #1c1c1c;   /* строка списка / таблицы */
+  --color-row-alt:       #101010;   /* чередующаяся строка */
+  --color-input:         #2b2b2b;   /* поле ввода */
+
+  /* золото и текст */
+  --color-accent:        #d4af37;   /* фирменное золото: кнопки, рамки */
+  --color-accent-dim:    #9a8434;   /* приглушённое золото: вторичный текст */
+  --color-accent-active: #e8c85a;   /* активная ячейка / подсветка */
+  --color-text:          #f2ead0;   /* основной текст */
+  --color-text-muted:    #bfb49a;   /* подписи, лейблы */
+  --color-text-disabled: #6f6f6f;   /* недоступные элементы */
+  --color-on-accent:     #141414;   /* текст на золотом фоне */
+
+  /* статусные цвета (причины недоступности маршрута и пр.) */
+  --color-status-error:  #cc4444;
+  --color-status-ok:     #7dbb6a;
+
+  /* === ТИПОГРАФИКА === */
+  --font-title: Georgia, 'Times New Roman', serif;  /* заголовки страниц */
+  --font-body:  Georgia, 'Times New Roman', serif;  /* Э1 сверит с фактическим */
+  --font-mono:  'Courier New', monospace;           /* URL, MAC, коды */
+
+  --size-title:    1.4rem;
+  --size-label:    0.9rem;
+  --size-text:     1rem;
+  --size-small:    0.8rem;
+
+  /* === ФОРМА И ОТСТУПЫ === */
+  --radius-button:   22px;   /* пилюли IMPORT/EXPORT/SAVE */
+  --radius-panel:    8px;
+  --radius-input:    4px;
+  --space-xs:        4px;
+  --space-s:         8px;
+  --space-m:         16px;
+  --space-l:         24px;
+
+  /* === ШИРИНА (И1) === */
+  --width-min:  400px;   /* основная минимальная: как главное окно */
+  --width-max:  1140px;  /* максимальная: как окно плейлиста */
+  --page-width: min(100%, var(--width-max));
+
+  /* === КОМПОНЕНТЫ (заготовки, Э1 сверпит с фактом) === */
+  --button-border:  1px solid var(--color-accent);
+  --button-padding: 8px 26px;
+}
+
+/* ============================================================
+   НИЖЕ — БАЗОВЫЕ КЛАССЫ-ЗАГОТОВКИ. Э0 их не активирует:
+   страницы их пока не используют. Включение — поэтапно в Э1+,
+   по одной странице за раз, с проверкой по чек-листу регресса.
+   ============================================================ */
+/*
+.btn-pill {
+  display: inline-block;
+  border: var(--button-border);
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-accent);
+  padding: var(--button-padding);
+  font: var(--size-label) var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.btn-pill:active { background: var(--color-accent); color: var(--color-on-accent); }
+
+.panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-m);
+}
+
+.input {
+  background: var(--color-input);
+  border: none;
+  border-radius: var(--radius-input);
+  color: var(--color-text);
+  padding: var(--space-s) var(--space-m);
+  font: var(--size-text) var(--font-mono);
+}
+*/
