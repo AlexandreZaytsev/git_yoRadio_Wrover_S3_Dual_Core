@@ -134,6 +134,29 @@ function onMessage(event) {
       return;
     }
 
+    /*алиса: BT-скан — найденные устройства (Б1: ключ переименован из btlist)*/
+    if(typeof data.btscanlist !== 'undefined'){
+      if(typeof fillBtScanList === 'function') fillBtScanList(data.btscanlist);
+      return;
+    }
+    /*алиса (Б1): сохранённые BT-цели — поток записей + маркер конца списка*/
+    if(typeof data.btitem !== 'undefined'){
+      if(typeof btItemAdd === 'function') btItemAdd(data.btitem);
+      return;
+    }
+    if(typeof data.btend !== 'undefined'){
+      if(typeof btListDone === 'function') btListDone(data.btend);
+      return;
+    }
+
+ /*алиса (Б2): CONN — статус коннекта BT-цели из Wrover:
+      1 = подключилось (подтверждённый коннект по MAC), 0 = не вышло.
+      Снимает надпись «подключаю: …» в BT-менеджере маршрутов */
+    if(typeof data.conn !== 'undefined'){
+      if(typeof btConnState === 'function') btConnState(data.conn == 1 || data.conn === "1");
+      return;
+    }   
+
  /*алиса: wifi scan — список сетей из эфира (шаг 2: склейка фронта)*/
     if(typeof data.scanlist !== 'undefined'){
       if(typeof fillWifiList === 'function') fillWifiList(data.scanlist);

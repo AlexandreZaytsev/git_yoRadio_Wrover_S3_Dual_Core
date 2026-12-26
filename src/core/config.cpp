@@ -103,6 +103,9 @@ void Config::init() {
   emptyFS = _isFSempty();
   if(emptyFS) BOOTLOG("SPIFFS is empty!");
   ssidsCount = 0;
+  btCount = 0;          // алиса: btCount — член класса без инициализатора, сбрасываем явно
+  initBtList();         // алиса (Б1): читаем bt.csv; файла нет — btCount останется 0
+
   #ifdef USE_SD
   _SDplaylistFS = getMode()==PM_SDCARD?&sdman:(true?&SPIFFS:_SDplaylistFS);
   #else
@@ -661,6 +664,7 @@ void Config::setDefaults() {
   
   strlcpy(store.btname, "Mifa_A20", sizeof(store.btname));
   strlcpy(store.btlabel, "MIFA", sizeof(store.btlabel));
+  store.btmac[0] = '\0';   // алиса: при полном ресете активная цель сбрасывается
 
   eepromWrite(EEPROM_START, store);
 }
@@ -999,6 +1003,7 @@ bool Config::saveWifiLive() {
   SPIFFS.rename(TMP_PATH, SSIDS_PATH);
   ssidsCount = 0;
   initNetwork();
+  
   Serial.printf("[WIFI] csv saved live, networks: %u\n", ssidsCount);
   return true;
 }
@@ -1162,7 +1167,9 @@ void Config::bootInfo() {
   //BOOTLOG("chip:\t\tmodel: %s | rev: %d | id: %d | cores: %d | psram: %d", ESP.getChipModel(), ESP.getChipRevision(), chipId, ESP.getChipCores(), ESP.getPsramSize());
   // Стало:
   BOOTLOG("chip:\t\tmodel: %s | rev: %d | id: %lu | cores: %d | psram: %lu", ESP.getChipModel(), ESP.getChipRevision(), chipId, ESP.getChipCores(), ESP.getPsramSize());
-  
+
+  BOOTLOG("config_t:\t%u байт (лимит 524)", sizeof(config_t));
+
   BOOTLOG("display:\t%d", DSP_MODEL);
   if(VS1053_CS==255) {
     BOOTLOG("audio:\t\t%s (%d, %d, %d)", "I2S", I2S_DOUT, I2S_BCLK, I2S_LRC);
@@ -1183,5 +1190,121 @@ void Config::bootInfo() {
   BOOTLOG("ir:\t\t%d", IR_PIN);
   if(SDC_CS!=255) BOOTLOG("SD:\t\t%d", SDC_CS);
   BOOTLOG("------------------------------------------------");
+}
+
+// ==================== алиса (Б1): BT-цели, bt.csv ====================
+// Формат строки bt.csv: "MAC<TAB>имя[<TAB>лейбл]" — по образцу wifi.csv.
+// MAC строго xx:xx:xx:xx:xx:xx (17 символов до первого таба).
+
+//bool Config::btIndexByMac(const char* mac) {
+
+int Config::btIndexByMac(const char* mac) {   // алиса (Б1): индекс или -1
+
+  for (uint8_t i = 0; i < btCount; i++)
+    if (strcasecmp(bttargets[i].mac, mac) == 0) return i;
+  return -1;
+}
+
+bool Config::parseBt(const char* line, char* mac, char* name, char* label) {
+  if (label) label[0] = '\0';
+  const char *tmpe = strstr(line, "\t");
+  if (tmpe == NULL) return false;
+  uint16_t pos = tmpe - line;
+  if (pos != 17 || strlen(line) > 68) return false;   // 17+1+32+1+15 = 66, запас 2
+  for (int i = 0; i < 17; i++) {                      // формат MAC: hex и ':'
+    char c = line[i];
+    if (i % 3 == 2) { if (c != ':') return false; }
+    else if (!isxdigit((unsigned char)c)) return false;
+  }
+  memset(mac, 0, 18);
+  strlcpy(mac, line, 18);
+  const char* p2 = tmpe + 1;
+  char *tmpe2 = strstr(p2, "\t");
+  memset(name, 0, 33);
+  if (tmpe2) {                                        // есть третья колонка — лейбл
+    strlcpy(name, p2, tmpe2 - p2 + 1);
+    if (label) { memset(label, 0, 16); strlcpy(label, tmpe2 + 1, 16); }
+  } else {                                            // старый формат: MAC<TAB>имя
+    strlcpy(name, p2, strlen(p2) + 1);
+  }
+  for (char* p = name; *p; p++)                       // '|' и табы внутри значений — на пробел
+    if (*p == '|' || *p == '\t') *p = ' ';
+  if (label)
+    for (char* p = label; *p; p++)
+      if (*p == '|' || *p == '\t') *p = ' ';
+  return true;
+}
+
+bool Config::initBtList() {
+  File file = SPIFFS.open(BTLIST_PATH, "r");
+  if (!file || file.isDirectory()) { btCount = 0; return false; }
+  char m[18], n[33], l[16];
+  uint8_t c = 0;
+  while (file.available() && c < 10) {
+    if (parseBt(file.readStringUntil('\n').c_str(), m, n, l)) {
+      strlcpy(bttargets[c].mac,   m, 18);
+      strlcpy(bttargets[c].name,  n, 33);
+      strlcpy(bttargets[c].label, l, 16);
+      c++;
+    }
+  }
+  file.close();
+  btCount = c;
+  return true;
+}
+
+// алиса: перезапись bt.csv из RAM (без ребута — сохранение живёт само)
+bool Config::saveBt() {
+  File file = SPIFFS.open(BTLIST_PATH, "w");
+  if (!file) return false;
+  for (uint8_t i = 0; i < btCount; i++) {
+    file.printf("%s\t%s", bttargets[i].mac, bttargets[i].name);
+    if (bttargets[i].label[0] != '\0') file.printf("\t%s", bttargets[i].label);
+    file.print("\n");
+  }
+  file.close();
+  return true;
+}
+
+// алиса: добавить или обновить (дедуп по MAC, без учета регистра)
+bool Config::btAdd(const char* mac, const char* name, const char* label) {
+  if (!mac || strlen(mac) != 17) return false;
+  int hit = btIndexByMac(mac);
+  if (hit >= 0) {
+    if (name  && name[0])  strlcpy(bttargets[hit].name,  name,  33);
+    if (label && label[0]) strlcpy(bttargets[hit].label, label, 16);
+    saveBt();
+    return true;
+  }
+  if (btCount >= 10) return false;
+  strlcpy(bttargets[btCount].mac,   mac,   18);
+  strlcpy(bttargets[btCount].name,  name  ? name  : "", 33);
+  strlcpy(bttargets[btCount].label, label ? label : "", 16);
+  btCount++;
+  saveBt();
+  return true;
+}
+
+bool Config::btDel(const char* mac) {
+  int hit = btIndexByMac(mac);
+  if (hit < 0) return false;
+  for (int i = hit; i < btCount - 1; i++) bttargets[i] = bttargets[i + 1];
+  btCount--;
+  //if (strcasecmp(store.btmac, mac) == 0) store.btmac[0] = '\0';  // удалили активную
+    if (strcasecmp(store.btmac, mac) == 0)
+         saveValue(store.btmac, "", sizeof(store.btmac));   // активную удалили — чистим и EEPROM
+
+  saveBt();
+  return true;
+}
+
+// алиса: сделать цель активной — MAC в хвост store (+ имя/лейбл для фолбэка)
+bool Config::setBtActive(const char* mac, const char* name, const char* label) {
+  int hit = btIndexByMac(mac);
+  if (hit < 0) return false;
+  saveValue(store.btmac, bttargets[hit].mac, sizeof(store.btmac));
+  if (name  && name[0])  saveValue(store.btname,  name,  sizeof(store.btname));
+  if (label)             saveValue(store.btlabel, label, sizeof(store.btlabel));
+  return true;
 }
 

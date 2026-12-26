@@ -11,8 +11,11 @@
 #define EEPROM_START      500
 #define EEPROM_START_IR   0
 #define EEPROM_START_2    10
+
 #define PLAYLIST_PATH     "/data/playlist.csv"
 #define SSIDS_PATH        "/data/wifi.csv"
+#define BTLIST_PATH       "/data/bt.csv"
+
 #define TMP_PATH          "/data/tmpfile.txt"
 #define INDEX_PATH        "/data/index.dat"
 
@@ -141,6 +144,7 @@ struct config_t
   //колонок/наушников; лейбл 16 — как у wifi.csv. Хвост после миграции — дефолты.
   char      btname[33];
   char      btlabel[17];
+  char      btmac[18];  // MAC активной цели (Б1). В хвосте — адреса старых полей не сдвигаются
 
 };
 
@@ -170,6 +174,15 @@ struct neworkItem
   char label[16];   // короткий дескриптор, может быть пустым
 };
 
+
+// алиса (Б1): сохранённая BT-цель — как neworkItem у wifi
+struct bttarget_t
+{
+  char mac[18];
+  char name[33];
+  char label[16];
+};
+
 class Config {
   public:
     config_t store;
@@ -188,6 +201,10 @@ class Config {
 //    neworkItem ssids[5];
     neworkItem ssids[10];
     uint8_t ssidsCount;
+
+    bttarget_t bttargets[10];
+    uint8_t    btCount;
+
     uint16_t sleepfor;
     uint32_t sdResumePos;
     bool     emptyFS;
@@ -229,8 +246,18 @@ class Config {
 
     bool loadStation(uint16_t station);
     bool initNetwork();
+    
     bool saveWifi();
     bool saveWifiLive();
+
+    bool parseBt(const char* line, char* mac, char* name, char* label = nullptr);
+    bool initBtList();
+    bool saveBt();
+    bool btAdd(const char* mac, const char* name, const char* label);
+    bool btDel(const char* mac);
+    int  btIndexByMac(const char* mac);
+    bool setBtActive(const char* mac, const char* name, const char* label);
+
     void setTimeConf();
     bool saveWifiFromNextion(const char* post);
     void setSmartStart(uint8_t ss);
