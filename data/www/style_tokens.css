@@ -1,6 +1,8 @@
 /* ============================================================
    yoRadio v9 webui - design tokens (layer above stock theme)
-   Э0: подключение ни к одной странице НЕ выполняется.
+   Э0: подключение ни к одной странице не выполнялось.
+   Э1/D1: подключение выполняется постранично в рамках правок Э1
+   (WI-FI -> routes -> SCREEN -> CONTROLS).
    Значения НЕ дублируются из theme.css - только ссылки var(...),
    чтобы смена темы продолжала работать.
    Правила: ключи конфигурации не переименовывать никогда;
@@ -46,14 +48,158 @@
   --c-ok: var(--heapbar-color);            /* успех/свободная память */
 
   /* --- ФОРМА --- */
-  --radius-pill: 16px;        /* кнопки-таблетки (фактический стиль) */
-  --radius-input: 3px;
+  --radius-pill: 20px;        /* кнопки-таблетки; приведено к фактическому .fb (border-radius: 20px) */
+  --radius-input: 4px;        /* приведено к фактическому input (border-radius: 4px) */
   --radius-panel: 12px;
-  --border-width: 1px;
+  --border-width: 1px;        /* рамки секций, таблиц */
+  --border-width-btn: 2px;    /* контур кнопок (.fb, .gb) */
   --pad-cell: 8px;            /* внутренние отступы ячеек/кнопок */
-  --gap-block: 16px;          /* вертикальный шаг между блоками */
+
+  /* --- D1: КОМПАКТНОСТЬ --- */
+  --pad-page: 10px;           /* внешние поля страницы; в style.css сейчас 20px (боковые у #content) - сузить при правках страниц */
+  --pad-block: 8px;           /* внутренний паддинг блока; в style.css сейчас 20px (section) - сузить при правках страниц */
+  --gap-block: 8px;           /* вертикальный шаг между блоками; было 16px */
+
+  /* --- D1: МИНИ-КОНТРОЛЫ (крестики, чекбоксы, радио, стрелки) --- */
+  --ctl-touch: 28px;          /* зона касания мини-контрола */
+  --ctl-icon: 16px;           /* видимая графика внутри зоны касания */
+  --ctl-radius: 50%;          /* круглые мини-кнопки (крестик, play) */
+
+  /* --- D1: ПРАВИЛО ЗАЛИВКИ --- */
+  /* заливка золотом - ТОЛЬКО главное действие страницы (SAVE, APPLY, UPLOAD) */
+  --btn-primary-bg: var(--accent-color);
+  --btn-primary-text: var(--accent-text-color);
+  --btn-primary-border: var(--accent-color);
+  /* все остальные кнопки - контур */
+  --btn-ghost-bg: var(--odd-bg-color);
+  --btn-ghost-text: var(--accent-color);
+  --btn-ghost-border: var(--accent-color);
+  /* нажатие/наведение - общее для обоих типов */
+  --btn-hover-bg: var(--accent-dark);
 
   /* --- СЛОИ (на будущее: модалки, индикаторы маршрута) --- */
   --z-base: 1;
   --z-overlay: 10;
+}
+
+/* ============================================================
+   Э1/D1: применения токенов к существующим классам (постранично)
+   ============================================================ */
+section { padding: var(--pad-block); }
+.flex-row { padding: 0 0 var(--gap-block) 0; }
+.fb { padding: 6px 14px; min-width: 0; margin-left: 8px; font-size: 16px; }
+.fb.tool { min-width: 0; }
+
+/* крестик wifi-строки: компактный круглый контур,
+   по вертикали выровнен с центром своего input (строка flex-end:
+   input ~38px, крестик 28px => отступ снизу (38-28)/2 = 5px) */
+.delwifi.fb.tool {
+  box-sizing: border-box;
+  width: var(--ctl-touch);
+  height: var(--ctl-touch);
+  min-width: 0;
+  padding: 0;
+  margin: 0 0 5px 0;
+  border-radius: var(--ctl-radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  flex: 0 0 auto;
+  font-size: var(--ctl-icon);
+  line-height: 1;
+  background: transparent;
+  color: var(--c-gold);
+  border: var(--border-width-btn) solid var(--c-gold);
+}
+
+/* --- D1: правка Wi-Fi — дырка под заголовком, компактные инпуты --- */
+section { padding: var(--pad-block) 12px 12px 12px; margin: var(--gap-block) 0; }
+section .title { padding: 4px 0 6px 0; }
+input[type=text], input[type=password], input[type=number], input[type=time], input[type=datetime-local] {
+  font-size: 15px; padding: 4px 8px;
+}
+.delwifi.fb.tool { margin: 0; }
+
+/* --- D1: компактные строки Wi-Fi, зазор между блоками --- */
+.inputwrap { padding: 0; }
+.flex-row.credential { margin: 0 0 4px 0; }
+section { margin: 16px 0; }
+
+/* --- D1: первый элемент не прижат к верхней кромке блока --- */
+section { padding: 14px 12px 12px 12px; }
+
+/* --- D1: Wi-Fi — линия и кнопки компактно --- */
+.group_wifi .hr { margin: 10px 0 0 0; }
+.group_wifi .flex-row.last { margin-top: 8px; }
+
+/* --- D1: ряд кнопок — убрать стоковый padding 20px --- */
+.flex-row.last { padding: 6px 0 0 0; }
+
+/* --- D1: гасим пока weather и будильник (без скриптов) --- */
+.navitem.group_weather { display: none; }
+#group_weather { display: none; }
+.alarm { display: none; }
+/*
+.flex-row:has(#weekday-sun) { display: none; }
+.flex-row:has(input[data-command="timesleep"]) { display: none; }
+*/
+
+/* --- D1: подзаголовки блоков — компактно --- */
+.row-title { padding: 4px 0 6px 0; }
+
+/* --- D1: роль wifi-строки --- */
+.wif-role { cursor: pointer; font-size: 14px; color: #666; margin: 0 4px 5px 4px; }
+.wif-role.rpt { color: var(--accent-dark); }
+
+/* алиса: тулбар wifi — скан+список слева, add entry справа, выравнивание по центру */
+#wifitoolbar{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+}
+#wifitoolbar .wifileft{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+#wifiscanlist{
+  flex: 1;
+  min-width: 0;
+  background: var(--odd-bg-color);
+  color: var(--accent-dark);
+  border: 1px solid var(--accent-dark);
+  border-radius: 14px;
+  padding: 3px 8px;
+  height: 26px;
+  font-size: 12px;
+}
+
+/* алиса: спиннер на кнопке scan на время сканирования */
+.cmdbutton[data-command="wifiscan"].scanning{
+  color: transparent;
+  position: relative;
+  pointer-events: none;
+}
+.cmdbutton[data-command="wifiscan"].scanning::after{
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 12px; height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--accent-dark);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: wifiscan-spin 0.8s linear infinite;
+}
+@keyframes wifiscan-spin{ to{ transform: rotate(360deg); } }
+
+/* алиса: список сетей гасим на время сканирования */
+#wifiscanlist.scanning{
+  opacity: 0.4;
+  pointer-events: none;
 }

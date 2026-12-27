@@ -460,6 +460,14 @@ function rebootSystem(info){
 function fillWifiList(list){
   const sel = getId("wifiscanlist");
   if(!sel) return;
+
+  //снять спиннерпосле сканрования и показать список сканирования  
+    const sb = document.querySelector('[data-command="wifiscan"]');
+    if(sb) sb.classList.remove("scanning");
+    const sl = getId("wifiscanlist");
+    if(sl) sl.classList.remove("scanning");
+
+
   sel.innerHTML = '<option value="">— вручную —</option>';
   list.sort((a,b)=>b.rssi-a.rssi);                 // сильные сигналы сверху
   for(const net of list){
@@ -921,8 +929,18 @@ function continueLoading(mode){
         }
       }else{
         if(target.classList.contains("checkbox")) checkboxClick(target, command);
-        if(target.classList.contains("cmdbutton")) { websocket.send(`${command}=1`); }
-        
+       // if(target.classList.contains("cmdbutton")) { websocket.send(`${command}=1`); }
+
+       //поставить спиннер на время сканирования и загасить выпадающий писок
+        if(target.classList.contains("cmdbutton")) {
+            if(command=="wifiscan"){
+                target.classList.add("scanning");
+                const sel = getId("wifiscanlist");
+                if(sel) sel.classList.add("scanning");
+                setTimeout(function(){ target.classList.remove("scanning"); }, 15000);
+            }
+        websocket.send(`${command}=1`);
+        }
 
     
         
