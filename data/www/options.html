@@ -246,113 +246,109 @@
                     />
                 </div>
             </div>
-            <div class="row-title"><span>Fall asleep, wake up</span></div>
-
-            <div class="flex-row">
-                <div class="inputwrap">
-                    <span class="inputtitle">Repeat</span>
+            <div class ="alarm">
+                <div class="row-title"><span>Fall asleep, wake up</span></div>
+                <div class="flex-row">
+                    <div class="inputwrap">
+                        <span class="inputtitle">Repeat</span>
+                    </div>
+                    <div class="">    
+                        <div class="weekDays-selector inputwrap">
+                        <input type="checkbox" id="weekday-sun" class="weekday" />
+                        <label for="weekday-sun">Sun</label>
+                        <input type="checkbox" id="weekday-mon" class="weekday" />
+                        <label for="weekday-mon">Mon</label>
+                        <input type="checkbox" id="weekday-tue" class="weekday" />
+                        <label for="weekday-tue">Tue</label>
+                        <input type="checkbox" id="weekday-wed" class="weekday" />
+                        <label for="weekday-wed">Wed</label>
+                        <input type="checkbox" id="weekday-thu" class="weekday" />
+                        <label for="weekday-thu">Thu</label>
+                        <input type="checkbox" id="weekday-fri" class="weekday" />
+                        <label for="weekday-fri">Fri</label>
+                        <input type="checkbox" id="weekday-sat" class="weekday" />
+                        <label for="weekday-sat">Sat</label>
+                        </div>
+                    </div>
                 </div>
-                <div class="">    
-                    <div class="weekDays-selector inputwrap">
-                      <input type="checkbox" id="weekday-sun" class="weekday" />
-                      <label for="weekday-sun">Sun</label>
-                      <input type="checkbox" id="weekday-mon" class="weekday" />
-                      <label for="weekday-mon">Mon</label>
-                      <input type="checkbox" id="weekday-tue" class="weekday" />
-                      <label for="weekday-tue">Tue</label>
-                      <input type="checkbox" id="weekday-wed" class="weekday" />
-                      <label for="weekday-wed">Wed</label>
-                      <input type="checkbox" id="weekday-thu" class="weekday" />
-                      <label for="weekday-thu">Thu</label>
-                      <input type="checkbox" id="weekday-fri" class="weekday" />
-                      <label for="weekday-fri">Fri</label>
-                      <input type="checkbox" id="weekday-sat" class="weekday" />
-                      <label for="weekday-sat">Sat</label>
+                <div
+                    class="flex-row group group_tft group_oled group_nextion hidden"
+                    style="margin-top: 20px"
+                >
+                    <div class="inputwrap">
+                        <span class="inputtitle">alarm clock</span>
+                        <div
+                            class="checkbox cbwtitle"
+                            id="scre"
+                            data-command="alarmclockenabled"
+                        >
+                            <div class="knob"></div>
+                        </div>
+                    </div>
+                    <div class="inputwrap">
+                        <span class="inputtitle">time sleep</span>
+                        <input
+                            type="time"
+                            id="scrt"
+                            data-command="timesleep"
+                            value=""
+                            maxlength="3"
+                            min="5"
+                            max="65520"
+                        />
+                    </div>
+                    <div class="inputwrap">
+                        <span class="inputtitle">time wake up</span>
+                        <input
+                            type="time"
+                            id="scrt"
+                            data-command="timewakeup"
+                            value=""
+                            maxlength="3"
+                            min="5"
+                            max="65520"
+                        />
+                    </div>
+                </div>
+                <div
+                    class="flex-row group group_wup group_oled group_nextion hidden"
+                >
+                    <div class="inputwrap">
+                        <span class="inputtitle">while playing</span>
+                        <div
+                            class="checkbox cbwtitle"
+                            id="scrpe"
+                            data-command="screensaverplayingenabled"
+                        >
+                            <div class="knob"></div>
+                        </div>
+                    </div>
+                    <div class="inputwrap">
+                        <span class="inputtitle">blank screen</span>
+                        <div
+                            class="checkbox cbwtitle"
+                            id="scrpb"
+                            data-command="screensaverplayingblank"
+                        >
+                            <div class="knob"></div>
+                        </div>
+                    </div>
+                    <div class="inputwrap">
+                        <span class="inputtitle">timeout (min)</span>
+                        <input
+                            type="number"
+                            id="scrpt"
+                            data-command="screensaverplayingtimeout"
+                            value=""
+                            maxlength="3"
+                            min="1"
+                            max="1080"
+                        />
                     </div>
                 </div>
 
-            </div>
+            </div>    
 
-            <div
-                class="flex-row group group_tft group_oled group_nextion hidden"
-                style="margin-top: 20px"
-            >
-                <div class="inputwrap">
-
-
-
-
-
-                    <span class="inputtitle">alarm clock</span>
-                    <div
-                        class="checkbox cbwtitle"
-                        id="scre"
-                        data-command="alarmclockenabled"
-                    >
-                        <div class="knob"></div>
-                    </div>
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">time sleep</span>
-                    <input
-                        type="time"
-                        id="scrt"
-                        data-command="timesleep"
-                        value=""
-                        maxlength="3"
-                        min="5"
-                        max="65520"
-                    />
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">time wake up</span>
-                    <input
-                        type="time"
-                        id="scrt"
-                        data-command="timewakeup"
-                        value=""
-                        maxlength="3"
-                        min="5"
-                        max="65520"
-                    />
-                </div>
-            </div>
-            <div
-                class="flex-row group group_wup group_oled group_nextion hidden"
-            >
-                <div class="inputwrap">
-                    <span class="inputtitle">while playing</span>
-                    <div
-                        class="checkbox cbwtitle"
-                        id="scrpe"
-                        data-command="screensaverplayingenabled"
-                    >
-                        <div class="knob"></div>
-                    </div>
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">blank screen</span>
-                    <div
-                        class="checkbox cbwtitle"
-                        id="scrpb"
-                        data-command="screensaverplayingblank"
-                    >
-                        <div class="knob"></div>
-                    </div>
-                </div>
-                <div class="inputwrap">
-                    <span class="inputtitle">timeout (min)</span>
-                    <input
-                        type="number"
-                        id="scrpt"
-                        data-command="screensaverplayingtimeout"
-                        value=""
-                        maxlength="3"
-                        min="1"
-                        max="1080"
-                    />
-                </div>
-            </div>
         </section>
         <a name="controls"></a>
         <section class="group group_controls hidden" id="group_controls">
@@ -519,40 +515,48 @@
                 <div class="fb hl local" data-command="applytz">Apply</div>
             </div>
         </section>
-        <a name="wifi"></a>
-        <section class="group group_wifi hidden" id="group_wifi">
-            <div class="title"><span>Wi-Fi</span></div>
+<a name="wifi"></a>
+<section class="group group_wifi hidden" id="group_wifi">
+    <div class="title"><span>Wi-Fi</span></div>
+    <div class="reset" data-name="wifi" title="reset"></div>
+    <div id="wifilist"></div>
 
-			<div class="flex-row">
-    			<span class="fb tool cmdbutton" data-command="wifiscan">Сканировать Wi-Fi</span>
-    				<select id="wifiscanlist" class="hidden"></select>
-			</div>
+    <!--div class="flex-row">
+        <span class="fb tool" id="wifiadd">+ add entry</span>
+        <span class="fb tool cmdbutton" data-command="wifiscan">scan</span>
+        <select id="wifiscanlist" class="hidden"></select>
+    </div-->
 
-            <div id="wifilist"></div>
-			<div class="flex-row">
-				<span class="fb tool" id="wifiadd">+ Добавить сеть</span>
-			</div>
+    <div id="wifitoolbar">
+        <div class="wifileft">
+            <span class="fb tool cmdbutton" data-command="wifiscan">scan</span>
+            <select id="wifiscanlist" class="hidden"></select>    
+        </div>
+        <span class="fb tool" id="wifiadd">+ add entry</span>
+    </div>
 
-           <div class="flex-row last">
-                <input
-                    id="file-upload"
-                    type="file"
-                    accept=".txt, .csv"
-                    hidden
-                />
-                <div
-                    class="fb local group group_system hidden"
-                    data-command="wifiexport"
-                >
-                    Export
-                </div>
-                <span class="fb hl local" data-command="wifisave">Save</span>
-                <div class="fb hl local" data-command="wifiupload">
-                    Save &amp; Reboot
-                </div>
-            </div>
-        </section>
-        <a name="weather"></a>
+    <div class="hr">&nbsp;</div>
+
+    <div class="flex-row last">
+        <input
+            id="file-upload"
+            type="file"
+            accept=".txt, .csv"
+            hidden
+        />
+        <div
+            class="fb local group group_system hidden"
+            data-command="wifiexport"
+        >
+            Export
+        </div>
+        <div class="fb local" data-command="wifiimport">Import</div>
+        <div class="fb hl local" data-command="wifisave">Save</div>
+        <div class="fb local" data-command="wifiupload">Save &amp; Reboot</div>
+    </div>
+</section>
+
+    <a name="weather"></a>
         <section class="group group_weather hidden" id="group_weather">
             <div class="title"><span>Weather</span></div>
             <div class="reset" data-name="weather" title="reset"></div>
