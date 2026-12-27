@@ -516,6 +516,9 @@ void NetServer::loop() {
       // текущее подключение не трогаем; ребут только по явному флагу от Save & Reboot
       config.saveWifiLive();
       importRequest = IMDONE;
+      //алиса: фикс W-01 — перерисовка на морде только по факту завершённой записи
+      websocket.textAll("{\"wifisaved\":1}");
+
       if (s_wifiSaveReboot) { s_wifiSaveReboot = false; shouldReboot = true; }
       break;
 
@@ -880,22 +883,31 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
       request->_tempFile = SPIFFS.open(TMP_PATH , "w");
     }else{
  */
-    if (!index) {
-      //алиса (Б1): tempbt.csv добавлен к исключениям — не трогаем плейлист,
-      // для обоих csv свободное место SPIFFS не проверяем
-      if(filename!="tempwifi.csv" && filename!="tempbt.csv"){
-        //player.sendCommand({PR_STOP, 0});
+ if (!index) {
+      //алиса (PL-01 v3): тип импорта определяем по параметру запроса,
+      // не по имени файла — браузер мог назвать его как угодно ("wifi (13).csv")
+      String type = "";
+      if (request->hasParam("type")) type = request->getParam("type")->value();
+      type.toLowerCase();
+      bool isPlaylist;
+      if (type == "wifi" || type == "bt")       isPlaylist = false;
+      else if (type == "playlist")              isPlaylist = true;
+      else {                                    //алиса: фолбэк для старых клиентов/curl
+        String fname = filename; fname.toLowerCase();
+        isPlaylist = (fname.indexOf("playlist") >= 0);
+      }
+      if (isPlaylist) {
         if(SPIFFS.exists(PLAYLIST_PATH)) SPIFFS.remove(PLAYLIST_PATH);
         if(SPIFFS.exists(INDEX_PATH)) SPIFFS.remove(INDEX_PATH);
         if(SPIFFS.exists(PLAYLIST_SD_PATH)) SPIFFS.remove(PLAYLIST_SD_PATH);
         if(SPIFFS.exists(INDEX_SD_PATH)) SPIFFS.remove(INDEX_SD_PATH);
+        freeSpace = (float)SPIFFS.totalBytes()/100*68 - SPIFFS.usedBytes();
+      } else {
+        freeSpace = 100000;   //алиса: служебные csv — место не проверяем
       }
-      freeSpace = (filename == "tempwifi.csv" || filename == "tempbt.csv") ? 100000 :
-                  (float)SPIFFS.totalBytes()/100*68 - SPIFFS.usedBytes();
-      request->_tempFile = SPIFFS.open(TMP_PATH , "w");
+      request->_tempFile = SPIFFS.open(TMP_PATH, "w");
     }else{
 
- 
 
     }
     if (len) {
@@ -905,6 +917,7 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
     }
     if (final) {
       request->_tempFile.close();
+      Serial.printf("##[BOOT]#\tupload done: %s, %u bytes\n", filename.c_str(), (unsigned)(index + len));
       freeSpace = 0;
     }
   }else if(request->url()=="/update"){

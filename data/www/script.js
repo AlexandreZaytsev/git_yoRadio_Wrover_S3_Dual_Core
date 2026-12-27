@@ -170,6 +170,14 @@ function onMessage(event) {
       });
       return;
     }
+    
+    if(typeof data.wifisaved !== 'undefined'){
+      //алиса: фикс W-01 — сервер подтвердил запись wifi.csv, перечитываем и рисуем
+      wifiImportRefreshed = true;
+      wifiImportDone();
+      getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());
+      return;
+    }
 
     //алиса: BT-цель (этап 9, шаг 8) — подтверждение сохранения из морды
     if(typeof data.savedbt !== 'undefined'){
@@ -394,7 +402,7 @@ function doPlUpload(finput) {
   var formData = new FormData();
   formData.append("plfile", finput.files[0]);
   var xhr = new XMLHttpRequest();
-  xhr.open("POST",`http://${hostname}/upload`,true);
+  xhr.open("POST",`http://${hostname}/upload?type=playlist`,true);
   xhr.send(formData);
   finput.value = '';
 }
@@ -647,7 +655,7 @@ function submitWiFi(){
     var formData = new FormData();
     formData.append("wifile", fileuploadinput.files[0]);
     var xhr = new XMLHttpRequest();
-    xhr.open("POST",`http://${hostname}/upload`,true);
+    xhr.open("POST",`http://${hostname}/upload?type=wifi`,true);
     xhr.send(formData);
     fileuploadinput.value = '';
     getId("settingscontent").innerHTML="<h2>Settings saved. Rebooting...</h2>";
@@ -682,7 +690,7 @@ const roleEl = items[i].querySelector(".wif-role");
     var formData = new FormData();
     formData.append("wifile", fileuploadinput.files[0]);
     var xhr = new XMLHttpRequest();
-    xhr.open("POST",`http://${hostname}/upload`,true);
+    xhr.open("POST",`http://${hostname}/upload?type=wifi`,true);
     xhr.send(formData);
     fileuploadinput.value = '';
     const btn = document.querySelector('[data-command="wifisave"]');
@@ -690,6 +698,7 @@ const roleEl = items[i].querySelector(".wif-role");
   }
 }
 
+/*
 //алиса: import wifi — выбранный файл уезжает как есть, сервер кладёт его в wifi.csv
 function wifiImportFile(){
   const fi = getId("file-upload");
@@ -701,6 +710,42 @@ function wifiImportFile(){
   xhr.send(formData);
   fi.value = '';
   getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());  // сервер перечитал csv — перерисовываем
+}
+*/
+//алиса: import wifi — файл уезжает на сервер, перерисовка по подтверждению (wifisaved)
+//фикс W-02: повторный POST при повторном событии отсечён флагом
+var wifiImportBusy = false;
+var wifiImportRefreshed = false;
+var wifiImportFallback = null;
+
+function wifiImportDone(){
+  if(wifiImportBusy){
+    wifiImportBusy = false;
+    clearTimeout(wifiImportFallback);
+  }
+}
+
+function wifiImportFile(){
+  if(wifiImportBusy) return;
+  const fi = getId("file-upload");
+  if(!fi.files.length) return;
+  wifiImportBusy = true;
+  wifiImportRefreshed = false;
+  const formData = new FormData();
+  formData.append("wifile", fi.files[0]);
+  const xhr = new XMLHttpRequest();
+  xhr.onreadystatechange = function(){
+    if(xhr.readyState === 4 && !wifiImportRefreshed){
+      //страховка: если ws не доставил wifisaved — перечитываем через 1.2 с
+      wifiImportFallback = setTimeout(function(){
+        if(!wifiImportRefreshed) getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());
+        wifiImportDone();
+      }, 1200);
+    }
+  };
+  xhr.open("POST",`http://${hostname}/upload?type=wifi`,true);
+  xhr.send(formData);
+  fi.value = '';
 }
 
 function playItem(target){

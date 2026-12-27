@@ -1146,6 +1146,15 @@ bool Config::initNetwork() {
       c++;
     }
   }
+
+  //алиса: бэклог закрыт — выживание ролей подтверждаем по логу загрузки,
+  // а не только по UI. Печатаем число записей и сколько из них repeater
+  int rptCnt = 0;
+  for (int i = 0; i < c; i++) {
+    if (ssids[i].role[0] == 'r') rptCnt++;
+  }
+  Serial.printf("##[BOOT]#\twifi.csv: %d entries, %d rpt roles\n", c, rptCnt);
+
   file.close();
   return true;
 }
