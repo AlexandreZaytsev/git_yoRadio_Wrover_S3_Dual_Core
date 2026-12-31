@@ -25,6 +25,9 @@
     <div class="navitem group group_wifi hidden" data-target="group_wifi">
         wifi
     </div>
+    <div class="navitem group group_bt hidden" data-target="group_bt">
+        bluetooth
+    </div>
     <div class="navitem group group_weather hidden" data-target="group_weather">
         weather
     </div>
@@ -556,7 +559,29 @@
     </div>
 </section>
 
-    <a name="weather"></a>
+<a name="bt"></a>
+<section class="group group_bt hidden" id="group_bt">
+    <div class="title"><span>bluetooth</span></div>
+    <div class="reset" data-name="bt" title="reset"></div>
+    <div id="btsavedlist"></div>
+    <div id="bttoolbar">
+        <div class="btleft">
+            <span class="fb tool" id="btscanBtn">scan</span>
+            <span id="btscanStatus"></span>
+        </div>
+        <span class="fb tool" id="btadd">+ add target</span>
+    </div>
+    <ul id="btscanlist"></ul>
+    <div class="hr">&nbsp;</div>
+    <div class="flex-row last">
+        <input id="btfile-upload" type="file" accept=".txt, .csv" hidden />
+        <div class="fb local" data-command="btexport">Export</div>
+        <div class="fb local" data-command="btimport">Import</div>
+        <div class="fb hl local" id="btsavelist">Save</div>
+    </div>
+</section>
+
+<a name="weather"></a>
         <section class="group group_weather hidden" id="group_weather">
             <div class="title"><span>Weather</span></div>
             <div class="reset" data-name="weather" title="reset"></div>

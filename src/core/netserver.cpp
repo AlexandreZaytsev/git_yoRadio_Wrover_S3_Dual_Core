@@ -72,6 +72,15 @@ static volatile bool s_btListSent = false;
 //алиса (Б1): кеш последнего JSON скана — опоздавшие клиенты могут запросить его сами
 static char s_btScanJson[1100] = "";
 
+
+//алиса (скан в Settings): скан работает только в SOURCE. Мастер сам
+//переключает роль Wrover на время скана и возвращает её после DONE/таймаута.
+static volatile bool s_btScanPending  = false;  // ждём подтверждения SOURCE, чтобы послать BTSCAN
+static bool s_btScanSwitched = false;           // роль включили сами — обязаны вернуть
+static uint32_t s_btScanSwitchMs = 0;
+
+static int8_t s_btScanPrevSink = -1;   // прежний потребитель: 0 = LOCAL, 1 = BT_A2DP
+
 bool  shouldReboot  = false;
 #ifdef MQTT_ROOT_TOPIC
 //Ticker mqttplaylistticker;
@@ -212,11 +221,19 @@ void NetServer::processQueue(){
       case GETACTIVE: {
           bool dbgact = false, nxtn=false;
           //String act = F("\"group_wifi\",");
+/*
           nsBuf[0]='\0';
           APPEND_GROUP("group_wifi");
           if (network.status == CONNECTED) {
-                                                                //act += F("\"group_system\",");
-                                                                APPEND_GROUP("group_system");
+*/
+
+          nsBuf[0]='\0';
+          APPEND_GROUP("group_wifi");
+          APPEND_GROUP("group_bt");   // алиса (И13): BT всегда доступен, и в AP-режиме
+          if (network.status == CONNECTED) {
+
+            //act += F("\"group_system\",");
+            APPEND_GROUP("group_system");
             if (BRIGHTNESS_PIN != 255 || DSP_CAN_FLIPPED || DSP_MODEL == DSP_NOKIA5110 || dbgact)    APPEND_GROUP("group_display");
           #ifdef USE_NEXTION
                                                                 APPEND_GROUP("group_nextion");
@@ -471,6 +488,42 @@ void NetServer::loop() {
     }
   }
 
+/*
+  //алиса: роль SOURCE подтверждена (EVT MODE=SRC или STAT) — шлём BTSCAN
+  if (s_btScanPending && wrlink::btoutOn()) {          // <-- СВЕРИТЬ имя флага
+    s_btScanPending = false;
+    wrlink::sendBtscan();
+  }
+*/
+
+//алиса: BTSCAN шлём с задержкой — Wrover рестартует в SOURCE ~2 с,
+  //запас двойной; btoutOn() не используем, это флаг S3, а не подтверждение роли
+  if (s_btScanPending && millis() - s_btScanSwitchMs > 4000) {
+    s_btScanPending = false;
+    wrlink::sendBtscan();
+  }
+
+
+
+  //алиса: страховка — DONE не пришёл за 30 с (ERR/потеря), роль возвращаем
+/*
+  if (s_btScanSwitched && millis() - s_btScanSwitchMs > 30000) {
+    s_btScanSwitched = false;
+    s_btScanPending = false;
+    wrlink::sendBtout(false);                          // <-- СВЕРИТЬ имя функции
+    Serial.println("[WRLINK] scan timeout -> BTOUT restored");
+  }
+*/
+ if (s_btScanSwitched && millis() - s_btScanSwitchMs > 30000) {
+    s_btScanSwitched = false;
+    s_btScanPending = false;
+    s_routeSinkPending = (s_btScanPrevSink == 1) ? 1 : 0;
+    wrlink::sendBtout(false);
+    Serial.println("[WRLINK] scan timeout -> BTOUT restored");
+  }
+
+
+
 //алиса: BT-скан (этап 9, шаг 2) — готовый список рассылаем один раз
   if (wrlink::scanReady() && !s_btListSent) {
     s_btListSent = true;
@@ -496,6 +549,15 @@ void NetServer::loop() {
     strlcpy(s_btScanJson, bl, sizeof(s_btScanJson));   // алиса (Б1): кеш для опоздавших
     Serial.printf("[BTSCAN] list sent: %d devices\n", wrlink::scanCount());
     websocket.textAll(bl);
+
+   // if (s_btScanSwitched) { s_btScanSwitched = false; wrlink::sendBtout(false); }  // <-- СВЕРИТЬ имя функции
+    if (s_btScanSwitched) {
+      s_btScanSwitched = false;
+      s_btScanPending = false;
+      s_routeSinkPending = (s_btScanPrevSink == 1) ? 1 : 0;  // прежний потребитель
+      wrlink::sendBtout(false);
+    }
+
   }
 
 //алиса (Б2): CONN=1/0 от Wrover -> всем клиентам морды
@@ -529,6 +591,7 @@ void NetServer::loop() {
         if (SPIFFS.exists(BTLIST_PATH)) SPIFFS.remove(BTLIST_PATH);
         SPIFFS.rename(TMP_PATH, BTLIST_PATH);
         config.initBtList();
+        websocket.textAll("{\"btsaved\":1}");
         Serial.printf("[BT] bt.csv imported, targets: %u\n", config.btCount);
       }
       importRequest = IMDONE;
@@ -622,6 +685,7 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         return;
       }
 
+/*      
       //алиса: BT-цель для BT_OUT (этап 9, шаг 4) — отдаём морде текущие значения
       if (strcmp(_wscmd, "getbt") == 0) {
         char bbuf[96]; // локальный буфер: wsBuf занят очередью в другой задаче
@@ -642,6 +706,7 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         websocket.text(clientId, "{\"savedbt\":1}");
         return;
       }
+*/
 
       /*
       //алиса: BT-скан эфира (мостик шага 1 -> 2, протокол v1.1) — проброс команды в Wrover.
@@ -653,6 +718,7 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         return;
       }
 */
+/*
 //алиса: BT-скан на Wrover (этап 9, шаги 1–2) — мостик ws -> UART.
       //Перед стартом чистим таблицу и сбрасываем флаг рассылки: новый скан — новый список.
       if (strcmp(_wscmd, "btscan") == 0) {
@@ -662,6 +728,63 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         websocket.text(clientId, "{\"btscan\":1}");
         return;
       }
+*/
+
+      //алиса (Б, скан в Settings): если Wrover в SINK — сначала рестарт в SOURCE,
+      //BTSCAN шлём только после подтверждения роли; если уже SOURCE — сразу.
+/*      
+      if (strcmp(_wscmd, "btscan") == 0) {
+        wrlink::scanClear();
+        s_btListSent = false;
+        if (wrlink::btoutOn()) {            // <-- СВЕРИТЬ имя флага по wrlink.h
+          wrlink::sendBtscan();             // маршрут уже BT_OUT — сканируем без рестарта
+        } else {
+          s_btScanPending  = true;
+          s_btScanSwitched = true;
+          s_btScanSwitchMs = millis();
+          wrlink::sendBtout(true);          // <-- СВЕРИТЬ имя функции по wrlink.h
+        }
+        websocket.text(clientId, "{\"btscan\":1}");
+        return;
+      }
+*/
+/*
+     if (strcmp(_wscmd, "btscan") == 0) {
+        wrlink::scanClear();
+        s_btListSent = false;
+        if (wrlink::btoutOn()) {
+          wrlink::sendBtscan();               // BT_OUT уже активен — сканируем сразу
+        } else {
+          s_btScanPrevSink = (int)audioroute::sink();  // запомнили, куда вернуть
+          s_routeSinkPending = 1;             // честный маршрут BT_OUT — reconcile согласен
+          s_btScanPending  = true;
+          s_btScanSwitched = true;
+          s_btScanSwitchMs = millis();
+          wrlink::sendBtout(true);
+        }
+        websocket.text(clientId, "{\"btscan\":1}");
+        return;
+      }
+*/
+      if (strcmp(_wscmd, "btscan") == 0) {
+        wrlink::scanClear();
+        s_btListSent = false;
+        if (s_btScanSwitched) {
+          s_btScanSwitchMs = millis();        // повторный клик — просто продлеваем окно
+        } else {
+          s_btScanPrevSink = (int)audioroute::sink();
+          s_btScanSwitched = true;
+          s_btScanSwitchMs = millis();
+          s_routeSinkPending = 1;             // честный маршрут BT_OUT — reconcile согласен
+          s_btScanPending  = true;
+          wrlink::sendBtout(true);          // если Wrover уже SOURCE — ответит OK без рестарта
+        }
+        websocket.text(clientId, "{\"btscan\":1}");
+        return;
+      }
+
+
+
       //алиса: выбор BT-цели по MAC (этап 9, шаг 2) — уезжает в Wrover, ретрай внутри wrlink
       if (strcmp(_wscmd, "btmac") == 0) {
         wrlink::sendBtmac(_wsval);
@@ -676,7 +799,7 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         websocket.text(clientId, strlen(s_btScanJson) ? s_btScanJson : "{\"btscanlist\":[]}");
         return;
       }
-
+/*
       // NetServer::loopлиса (Б1): сохранённые BT-цели. Список шлём по записям: один JSON
       // на все 10 строк не влезает в стековый буфер, каждая запись — отдельно.
       if (strcmp(_wscmd, "getbtlist") == 0) {
@@ -693,6 +816,26 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         websocket.text(clientId, ebuf);
         return;
       }
+*/
+      // алиса (Б1): сохранённые BT-цели. Список шлём по записям: одна запись — один JSON.
+      if (strcmp(_wscmd, "getbtlist") == 0) {
+        for (uint8_t i = 0; i < config.btCount; i++) {
+          char bbuf[180];
+          bool active = (config.bttargets[i].role[0] == '\0' &&
+                         strcasecmp(config.store.btmac, config.bttargets[i].mac) == 0);
+          snprintf(bbuf, sizeof(bbuf),
+                   "{\"btitem\":{\"mac\":\"%s\",\"name\":\"%s\",\"label\":\"%s\",\"role\":\"%s\",\"active\":%d}}",
+                   config.bttargets[i].mac, config.bttargets[i].name, config.bttargets[i].label,
+                   config.bttargets[i].role, active ? 1 : 0);
+          websocket.text(clientId, bbuf);
+        }
+        char ebuf[24];
+        snprintf(ebuf, sizeof(ebuf), "{\"btend\":%u}", config.btCount);
+        websocket.text(clientId, ebuf);
+        return;
+      }
+
+      /*
       // алиса (Б1): добавить/обновить цель: "mac|имя|лейбл" (имя и лейбл могут быть пустыми)
       if (strcmp(_wscmd, "btadd") == 0) {
         char m[18], n[33], l[16];
@@ -738,6 +881,72 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
         }
         return;
       }
+*/
+      // алиса (Б1/И13): добавить/обновить цель: "mac|имя|лейбл|role"
+      // (4-й сегмент: пусто = выходная, "in" = входная; 2–3 сегмента тоже допустимы)
+      if (strcmp(_wscmd, "btadd") == 0) {
+        char m[18], n[33], l[16], r[5];
+        n[0] = '\0'; l[0] = '\0'; r[0] = '\0';
+        char *sep = strchr(_wsval, '|');
+        if (sep) {
+          *sep = '\0';
+          char *sep2 = strchr(sep + 1, '|');
+          if (sep2) {
+            *sep2 = '\0';
+            strlcpy(n, sep + 1, sizeof(n));
+            char *sep3 = strchr(sep2 + 1, '|');
+            if (sep3) { *sep3 = '\0'; strlcpy(l, sep2 + 1, sizeof(l)); strlcpy(r, sep3 + 1, sizeof(r)); }
+            else      { strlcpy(l, sep2 + 1, sizeof(l)); }
+          } else { strlcpy(n, sep + 1, sizeof(n)); }
+        }
+        strlcpy(m, _wsval, sizeof(m));
+        for (char* p = m; *p; p++) *p = tolower(*p);
+        bool ok = (strlen(m) == 17) && config.btAdd(m, n, l, r);
+        websocket.text(clientId, ok ? "{\"btadded\":1}" : "{\"btadded\":0}");
+        return;
+      }
+      // алиса (Б1/И13): удалить цель по MAC+роль ("mac|role", роль может отсутствовать)
+      if (strcmp(_wscmd, "btdel") == 0) {
+        char m[18], r[5];
+        r[0] = '\0';
+        char *sep = strchr(_wsval, '|');
+        if (sep) { *sep = '\0'; strlcpy(m, _wsval, sizeof(m)); strlcpy(r, sep + 1, sizeof(r)); }
+        else     { strlcpy(m, _wsval, sizeof(m)); }
+        for (char* p = m; *p; p++) *p = tolower(*p);
+        config.btDel(m, r);
+        websocket.text(clientId, "{\"btdel\":1}");
+        return;
+      }
+      // алиса (Б1/И13): сделать цель активной: "mac|имя|лейбл|role".
+      // Активной может быть только выходная цель; "in" — заглушка И13, отказ.
+      if (strcmp(_wscmd, "btconn") == 0) {
+        char m[18], n[33], l[16], r[5];
+        n[0] = '\0'; l[0] = '\0'; r[0] = '\0';
+        char *sep = strchr(_wsval, '|');
+        if (sep) {
+          *sep = '\0';
+          char *sep2 = strchr(sep + 1, '|');
+          if (sep2) {
+            *sep2 = '\0';
+            strlcpy(n, sep + 1, sizeof(n));
+            char *sep3 = strchr(sep2 + 1, '|');
+            if (sep3) { *sep3 = '\0'; strlcpy(l, sep2 + 1, sizeof(l)); strlcpy(r, sep3 + 1, sizeof(r)); }
+            else      { strlcpy(l, sep2 + 1, sizeof(l)); }
+          } else { strlcpy(n, sep + 1, sizeof(n)); }
+        }
+        strlcpy(m, _wsval, sizeof(m));
+        for (char* p = m; *p; p++) *p = tolower(*p);
+        bool isIn = (strcasecmp(r, "in") == 0);
+        bool ok = !isIn && (config.setBtActive(m, n, l) || strlen(config.store.btmac) == 17);
+        if (ok) {
+          wrlink::sendBtmac(config.store.btmac);
+          wrlink::sendBtconn(config.store.btmac);  // Б2: коннект сразу, не только запомнить
+        }
+        websocket.text(clientId, ok ? "{\"btconn\":1}" : "{\"btconn\":0}");
+        return;
+      }
+
+
 
       if (strcmp(_wscmd, "setsource") == 0) { s_routeSrcPending  = atoi(_wsval); return; }
       if (strcmp(_wscmd, "setsink")   == 0) { s_routeSinkPending = atoi(_wsval); return; }
@@ -791,7 +1000,17 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
       }
 
 
+//      if(cmd.exec(_wscmd, _wsval, clientId)){
+      // алиса (И13): сброс списка BT-целей — перехватываем до cmd.exec,
+      // чтобы не трогать commandhandler (у wifi свой путь через ребут)
+      if (strcmp(_wscmd, "reset") == 0 && strcmp(_wsval, "bt") == 0) {
+        config.btReset();
+        websocket.text(clientId, "{\"btreset\":1}");
+        return;
+      }
+
       if(cmd.exec(_wscmd, _wsval, clientId)){
+
         return;
       }
     }

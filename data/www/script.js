@@ -46,6 +46,10 @@ function onOpen(event) {
   wserrcnt=0;
 }
 function onClose(event) {
+
+  btListFetched = false;   // алиса: после переподключения ws список целей перезапрашиваем
+  btSaved = [];            // и копилку потока чистим — иначе задвоение строк
+
   wserrcnt++;
   //console.log('Connection closed');
   clearTimeout(pongtimeout);
@@ -157,6 +161,19 @@ function onMessage(event) {
       return;
     }   
 
+    // алиса (И13): сброс списка BT-целей подтверждён — чистим панель
+    if(typeof data.btreset !== 'undefined'){
+      const list = getId('btsavedlist');
+      if(list) list.innerHTML = '';
+      return;
+    }
+
+    if(typeof data.btsaved !== 'undefined'){
+  const btn = getId('btsavelist');
+  if(btn){ btn.textContent = 'Saved'; setTimeout(function(){ btn.textContent = 'Save'; }, 2000); }
+  return;
+}
+
  /*алиса: wifi scan — список сетей из эфира (шаг 2: склейка фронта)*/
     if(typeof data.scanlist !== 'undefined'){
       if(typeof fillWifiList === 'function') fillWifiList(data.scanlist);
@@ -179,6 +196,7 @@ function onMessage(event) {
       return;
     }
 
+/*    
     //алиса: BT-цель (этап 9, шаг 8) — подтверждение сохранения из морды
     if(typeof data.savedbt !== 'undefined'){
       const btn = document.querySelector('[data-command="btsave"]');
@@ -189,6 +207,14 @@ function onMessage(event) {
       }
       return;
     }
+*/    
+
+/*
+    // алиса (И13): поток BT-целей и скан — из routes.js переехали сюда
+    if(typeof data.btitem !== 'undefined'){ btItemAdd(data.btitem); return; }
+    if(typeof data.btend  !== 'undefined'){ btListDone(); return; }
+    if(typeof data.btscanlist !== 'undefined'){ fillBtScanList(data.btscanlist); return; }
+*/
 
     if(typeof data.payload !== 'undefined'){
       data.payload.forEach(item=> {
@@ -748,6 +774,240 @@ function wifiImportFile(){
   fi.value = '';
 }
 
+// ============================================================
+// алиса (Б1/И13): BT-менеджер — блок Settings. bt.csv на S3 — источник истины.
+// Ряды редактируются локально; Save перезаливает весь список
+// (tempbt.csv через /upload?type=bt, без ребута). Роль: "" = выходная,
+// "in" = входная (И13: заглушка — ▶ скрыт, коннект отвергается).
+// ============================================================
+var btListFetched = false;   // getbtlist отправлен один раз
+var btSaved = [];            // копится из потока btitem, рендер на btend
+var btScanChosen = null;     // подсветка выбора между сканами
+var btScanGuard = null;
+
+function btMaybeFetch(){
+  if(btListFetched) return;
+  if(typeof websocket !== 'undefined' && websocket && websocket.readyState === 1){
+    websocket.send('getbtlist=1');
+    btListFetched = true;
+  }
+}
+
+function btRowHTML(mac, name, label, role, active){
+  const isIn = (role === "in");
+  return `<div class="flex-row credential${active?' current':''}">
+    <div class="inputwrap">
+      <span class="inputtitle">mac</span>
+      <input type="text" class="textinput btmac" value="${quoteattr(mac)}" maxlength="17" placeholder="xx:xx:xx:xx:xx:xx" autocomplete="off" />
+    </div>
+    <div class="inputwrap">
+      <span class="inputtitle">имя</span>
+      <input type="text" class="textinput btname" value="${quoteattr(name)}" maxlength="32" autocomplete="off" />
+    </div>
+    <div class="inputwrap">
+      <span class="inputtitle">лейбл</span>
+      <input type="text" class="textinput btlabel" value="${quoteattr(label)}" maxlength="15" placeholder="short name" autocomplete="off" />
+    </div>
+    <span class="bt-role${isIn?" in":""}" data-role="${isIn?"in":""}" title="role: ${isIn?"in (source)":"out (consumer)"}">&#9679;</span>
+    <span class="delwifi fb tool" title="Убрать цель">&#10005;</span>
+  </div>`;
+}
+
+function wireBtRows(){
+  document.querySelectorAll('#btsavedlist .delwifi').forEach(function(el){
+    el.onclick = function(){ el.closest('.credential').remove(); };
+  });
+ /*
+  document.querySelectorAll('#btsavedlist .btconn').forEach(function(el){
+    el.onclick = function(){ btConnectRow(el.closest('.credential')); };
+  });
+ */ 
+
+  // алиса (И13): тумблер роли — по образцу .wif-role; входной ▶ гасим
+  document.querySelectorAll('#btsavedlist .bt-role').forEach(function(r){
+    r.onclick = function(){
+      const toIn = r.dataset.role !== "in";
+      r.dataset.role = toIn ? "in" : "";
+      r.title = toIn ? "role: in (source)" : "role: out (consumer)";
+      r.classList.toggle("in", toIn);
+    //  const conn = r.closest('.credential').querySelector('.btconn');
+    //  if(conn) conn.classList.toggle("hidden", toIn);
+    };
+  });
+}
+
+// поток с сервера: копим записи, рендерим по маркеру конца
+function btItemAdd(item){ btSaved.push(item); }
+function btListDone(){
+  const list = getId('btsavedlist');
+  if(!list) return;
+  let html = '';
+  btSaved.forEach(function(t){
+    html += btRowHTML(t.mac || '', t.name || '', t.label || '', t.role || '', !!t.active);
+  });
+  btSaved = [];
+  list.innerHTML = html;
+  wireBtRows();
+}
+
+function btAddRow(){
+  const list = getId('btsavedlist');
+  if(!list) return;
+  if(list.querySelectorAll('.credential').length >= 10){ btScanStatus('лимит 10 целей'); return; }
+  list.insertAdjacentHTML('beforeend', btRowHTML('', '', '', '', false));
+  wireBtRows();
+  const rows = list.querySelectorAll('.credential');
+  const row = rows[rows.length - 1];
+  row.scrollIntoView({behavior:'smooth', block:'center'});
+  row.querySelector('.btmac').focus();
+}
+
+/*
+function btConnectRow(row){
+  if(!row) return;
+  const mac = row.querySelector('.btmac').value.trim().toLowerCase();
+  if(!mac) return;
+  const roleEl = row.querySelector('.bt-role');
+  const role = roleEl ? roleEl.dataset.role : "";
+  if(role === "in"){ btScanStatus('входная цель — подключение недоступно (заглушка)'); return; }
+  const nm = row.querySelector('.btname').value.replace(/\|/g,' ').replace(/\t/g,' ').trim();
+  const lb = row.querySelector('.btlabel').value.replace(/\|/g,' ').replace(/\t/g,' ').trim();
+  document.querySelectorAll('#btsavedlist .credential').forEach(function(r){ r.classList.remove('current'); });
+  row.classList.add('current');
+  websocket.send(`btconn=${mac}|${nm}|${lb}|${role}`);
+  btScanStatus('подключаю: ' + (nm || mac));
+}
+*/
+
+
+// Save: весь список одной выгрузкой, без ребута; дедуп по mac+role
+function submitBtLive(){
+  const rows = document.querySelectorAll('#btsavedlist .credential');
+  let output = '';
+  const seen = [];
+  rows.forEach(function(r){
+    const mac = r.querySelector('.btmac').value.trim().toLowerCase();
+    const nm  = r.querySelector('.btname').value.replace(/\|/g,' ').replace(/\t/g,' ').trim();
+    const lb  = r.querySelector('.btlabel').value.replace(/\|/g,' ').replace(/\t/g,' ').trim();
+    const rlEl = r.querySelector('.bt-role');
+    const rl  = rlEl ? rlEl.dataset.role : "";
+    const key = mac + '|' + rl;
+    if(!mac || seen.indexOf(key) >= 0) return;   // дедуп mac+role, первый выигрывает
+    seen.push(key);
+    output += mac + '\t' + nm + '\t' + lb + '\t' + rl + '\n';
+  });
+  if(output == ''){ btScanStatus('список пуст — сохранять нечего'); return; }
+  const file = new File([output], 'tempbt.csv', {type:'text/plain;charset=utf-8', lastModified:new Date().getTime()});
+  const container = new DataTransfer();
+  container.items.add(file);
+  const fi = getId('btfile-upload');
+  fi.files = container.files;
+  const formData = new FormData();
+  formData.append('btfile', fi.files[0]);
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `http://${hostname}/upload?type=bt`, true);
+  xhr.send(formData);
+  fi.value = '';
+  const btn = getId('btsavelist');
+  if(btn){ btn.textContent = 'Saved'; setTimeout(function(){ btn.textContent = 'Save'; }, 2000); }
+}
+
+// Import: файл уезжает как есть — сервер кладёт его в bt.csv (урок PL-01: type в параметре)
+function btImportFile(){
+  const fi = getId('btfile-upload');
+  if(!fi.files.length) return;
+  const formData = new FormData();
+  formData.append('btfile', fi.files[0]);
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `http://${hostname}/upload?type=bt`, true);
+  xhr.send(formData);
+  fi.value = '';
+  btListFetched = false;      // сервер перечитает csv — запросим список заново
+  setTimeout(btMaybeFetch, 1500);
+}
+
+// скан: запуск через основной сокет, результаты приходят как btscanlist
+function btScanStart(){
+  const btn = getId('btscanBtn');
+  if(!btn || btn.classList.contains('scanning')) return;
+  if(typeof websocket === 'undefined' || !websocket || websocket.readyState !== 1) return;
+  btn.classList.add('scanning');
+  btScanStatus('ждём DONE (~12 с)...');
+  const box = getId('btscanlist');
+  if(box) box.innerHTML = '';
+  websocket.send('btscan=1');
+  clearTimeout(btScanGuard);
+
+  btScanGuard = setTimeout(function(){
+    btn.classList.remove('scanning');
+    btScanStatus('скан не завершился — попробуй ещё раз');
+  }, 30000);
+}
+
+// вызывается из script.js: {'btscanlist':[{mac,name},...]}
+function fillBtScanList(list){
+  const btn = getId('btscanBtn');
+  const st  = getId('btscanStatus');
+  const box = getId('btscanlist');
+  if(!box) return;
+  clearTimeout(btScanGuard);
+  if(btn) btn.classList.remove('scanning');
+  if(st) st.textContent = (list && list.length) ? ('найдено: ' + list.length) : 'эфир пуст';
+  box.innerHTML = '';
+  if(!list) return;
+  list.forEach(function(dev){
+    const li = document.createElement('li');
+    li.textContent = (dev.name || '(без имени)') + ' — ' + dev.mac;
+    if(dev.mac === btScanChosen) li.style.background = 'var(--accent-dark,#c8b560)';
+    li.onclick = function(){
+      btScanChosen = dev.mac;
+      box.querySelectorAll('li').forEach(function(x){ x.style.background = ''; });
+      li.style.background = 'var(--accent-dark,#c8b560)';
+      // как pickWifi: есть в сохранённых — скролл к ряду; нет — ряд в хвост
+      let target = null;
+      document.querySelectorAll('#btsavedlist .credential').forEach(function(r){
+        if(r.querySelector('.btmac').value.trim().toLowerCase() === dev.mac.toLowerCase()) target = r;
+      });
+      if(target){
+        target.scrollIntoView({behavior:'smooth', block:'center'});
+      }else{
+        const sl = getId('btsavedlist');
+        if(sl.querySelectorAll('.credential').length >= 10){ btScanStatus('лимит 10 целей'); return; }
+        sl.insertAdjacentHTML('beforeend', btRowHTML(dev.mac, dev.name || '', '', '', false));
+        wireBtRows();
+        const rows = sl.querySelectorAll('.credential');
+        rows[rows.length - 1].scrollIntoView({behavior:'smooth', block:'center'});
+      }
+      btScanStatus('добавлено в список — нажми Save');
+    };
+    box.appendChild(li);
+  });
+}
+
+function btScanStatus(text){
+  const st = getId('btscanStatus');
+  if(st) st.textContent = text;
+}
+
+// CONN=1/0 от Wrover: статус «подключаю: …» -> «играет: …» / «не подключился»
+function btConnState(ok){
+  const row = document.querySelector('#btsavedlist .credential.current');
+  if(!row) return;
+  const nm  = row.querySelector('.btname').value.trim();
+  const mac = row.querySelector('.btmac').value.trim();
+  btScanStatus(ok ? ('играет: ' + (nm || mac))
+                  : ('не подключился: ' + (nm || mac) + ' — проверь колонку'));
+}
+
+// алиса: слушатели BT-панели — вызывается из веток настроек и AP-режима
+function wireBtPanel(){
+  const bta = getId("btadd");      if(bta) bta.onclick = btAddRow;
+  const bs  = getId("btscanBtn");  if(bs)  bs.onclick = btScanStart;
+  const bsv = getId("btsavelist"); if(bsv) bsv.onclick = submitBtLive;
+  const btf = getId("btfile-upload"); if(btf) btf.addEventListener("change", btImportFile);
+}
+
+
 function playItem(target){
   const item = target.attr('attr-id');
   setCurrentItem(item)
@@ -841,6 +1101,13 @@ function continueLoading(mode){
         getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());
         websocket.send('getactive=1');
 
+        // алиса (И13): BT-панель — список целей и последний скан
+        btListFetched = false;
+        btMaybeFetch();
+        if(typeof websocket !== 'undefined' && websocket && websocket.readyState === 1)
+          websocket.send('getbtscan=1');
+        wireBtPanel();
+        
         /*алиса: страница настроек открыта — просим прошивку поставить паузу*/
         websocket.send('setts=OPEN');
         window.addEventListener('pagehide', function(){
@@ -878,7 +1145,7 @@ function continueLoading(mode){
       });
     }
 
-
+/*
     if(pathname=='/routes.html'){
       document.title = `${yoTitle} - Маршруты`;
       fetch(`routes.html?${yoVersion}`).then(response => response.text()).then(rtcontent => {
@@ -891,6 +1158,10 @@ function continueLoading(mode){
         if(typeof websocket !== 'undefined' && websocket && websocket.readyState===1) websocket.send('getroute=1');
       });
     }
+*/
+
+        // алиса (И13): ветка routes.html удалена — BT теперь на странице настроек
+
 
   }else{ // AP mode
     fetch(`options.html?${yoVersion}`).then(response => response.text()).then(options => {
@@ -906,6 +1177,14 @@ function continueLoading(mode){
       getId("version").innerText=` | v${yoVersion}`;
       getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());
       websocket.send('getactive=1');
+
+        // алиса (И13): BT не зависит от Wi-Fi — панель доступна и в AP-режиме
+        btListFetched = false;
+        btMaybeFetch();
+        if(typeof websocket !== 'undefined' && websocket && websocket.readyState === 1)
+          websocket.send('getbtscan=1');
+        wireBtPanel();
+
     });
   }
   if(loaded) return;
@@ -932,8 +1211,9 @@ function continueLoading(mode){
           case "settings": if(websocket && websocket.readyState===1) websocket.send('setts=OPEN'); window.location.href=`http://${hostname}/settings.html`; break;
 
           //case "routes": window.location.href=`http://${hostname}/routes.html`; break;
-          case "routes": history.pushState({}, '', '/routes.html'); continueLoading(playMode); break;
+          //case "routes": history.pushState({}, '', '/routes.html'); continueLoading(playMode); break;
 
+          // алиса (И13): страница routes снята с входов — функционал переехал в Settings#bt
 
           case "plimport": break;
           case "plexport": window.open(`http://${hostname}/data/playlist.csv`); break;
@@ -953,17 +1233,22 @@ function continueLoading(mode){
             break;
           case "applytz": applyTZ(); break;
 
+          case "btexport": window.open(`http://${hostname}/data/bt.csv`+"?"+new Date().getTime()); break;
+          case "btimport": getId("btfile-upload").click(); break;
+
           case "wifiexport": window.open(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime()); break;
           case "wifiimport": getId("file-upload").click(); break;
 //          case "wifiupload": submitWiFi(); break;
           case "wifiupload": websocket.send("wifireboot=1"); submitWiFi(); break;
          case "wifisave": submitWiFiLive(); break;
-         
+
+/*         
           case "btsave":
             //алиса: "имя|лейбл"; '|' в значениях запрещаем на клиенте — это разделитель
             websocket.send(`setbt=${getId("btname").value.replace(/\|/g," ")}|${getId("btlabel").value.replace(/\|/g," ")}`);
             break;
-
+*/
+          // алиса (И13): одиночная цель со старой панели удалена — список живёт в bt.csv 
 
           case "reboot": websocket.send("reboot=1"); rebootSystem('Rebooting...'); break;
           case "format": websocket.send("format=1"); rebootSystem('Format SPIFFS. Rebooting...'); break;

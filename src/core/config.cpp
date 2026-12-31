@@ -1290,26 +1290,30 @@ void Config::bootInfo() {
   BOOTLOG("------------------------------------------------");
 }
 
-// ==================== алиса (Б1): BT-цели, bt.csv ====================
-// Формат строки bt.csv: "MAC<TAB>имя[<TAB>лейбл]" — по образцу wifi.csv.
-// MAC строго xx:xx:xx:xx:xx:xx (17 символов до первого таба).
+// ==================== алиса (Б1/И13): BT-цели, bt.csv ====================
+// Формат строки bt.csv: "MAC<TAB>имя<TAB>лейбл<TAB>role" — всегда 4 колонки
+// (как у wifi.csv: ленивые колонки ломают позиции при пустом label).
+// role: "" = выходная цель (потребитель, BT_OUT), "in" = входная (источник).
+// Старые файлы из 2–3 колонок читаются как раньше.
 
-//bool Config::btIndexByMac(const char* mac) {
-
-int Config::btIndexByMac(const char* mac) {   // алиса (Б1): индекс или -1
-
-  for (uint8_t i = 0; i < btCount; i++)
-    if (strcasecmp(bttargets[i].mac, mac) == 0) return i;
+int Config::btIndexBy(const char* mac, const char* role) {
+  bool wantIn = (role && strcasecmp(role, "in") == 0);
+  for (uint8_t i = 0; i < btCount; i++) {
+    bool isIn = (bttargets[i].role[0] == 'i' || bttargets[i].role[0] == 'I');
+    if (strcasecmp(bttargets[i].mac, mac) == 0 && isIn == wantIn) return i;
+  }
   return -1;
 }
 
-bool Config::parseBt(const char* line, char* mac, char* name, char* label) {
+bool Config::parseBt(const char* line, char* mac, char* name, char* label, char* role) {
   if (label) label[0] = '\0';
+  if (role)  role[0]  = '\0';
   const char *tmpe = strstr(line, "\t");
   if (tmpe == NULL) return false;
   uint16_t pos = tmpe - line;
-  if (pos != 17 || strlen(line) > 68) return false;   // 17+1+32+1+15 = 66, запас 2
-  for (int i = 0; i < 17; i++) {                      // формат MAC: hex и ':'
+  // 17 (mac) + 1 + 32 (имя) + 1 + 15 (лейбл) + 1 + 3 (role) + 3 (запас) = 73
+  if (pos != 17 || strlen(line) > 73) return false;   // MAC строго xx:xx:xx:xx:xx:xx
+  for (int i = 0; i < 17; i++) {
     char c = line[i];
     if (i % 3 == 2) { if (c != ':') return false; }
     else if (!isxdigit((unsigned char)c)) return false;
@@ -1319,13 +1323,25 @@ bool Config::parseBt(const char* line, char* mac, char* name, char* label) {
   const char* p2 = tmpe + 1;
   char *tmpe2 = strstr(p2, "\t");
   memset(name, 0, 33);
-  if (tmpe2) {                                        // есть третья колонка — лейбл
-    strlcpy(name, p2, tmpe2 - p2 + 1);
-    if (label) { memset(label, 0, 16); strlcpy(label, tmpe2 + 1, 16); }
-  } else {                                            // старый формат: MAC<TAB>имя
+  if (!tmpe2) {                                       // старый формат: MAC<TAB>имя
     strlcpy(name, p2, strlen(p2) + 1);
+  } else {
+    strlcpy(name, p2, tmpe2 - p2 + 1);
+    const char* p3 = tmpe2 + 1;
+    char *tmpe3 = strstr(p3, "\t");
+    if (label) {
+      memset(label, 0, 16);
+      size_t n = tmpe3 ? (size_t)(tmpe3 - p3) : strlen(p3);
+      if (n > 15) n = 15;
+      strlcpy(label, p3, n + 1);
+    }
+    if (role && tmpe3) {
+      memset(role, 0, 5);
+      strlcpy(role, tmpe3 + 1, 5);                    // роль до конца строки
+      if (role[0] && strcasecmp(role, "in") != 0) role[0] = '\0';  // нормализация
+    }
   }
-  for (char* p = name; *p; p++)                       // '|' и табы внутри значений — на пробел
+  for (char* p = name; *p; p++)                       // '|' и табы — на пробел (протокол ws)
     if (*p == '|' || *p == '\t') *p = ' ';
   if (label)
     for (char* p = label; *p; p++)
@@ -1336,13 +1352,14 @@ bool Config::parseBt(const char* line, char* mac, char* name, char* label) {
 bool Config::initBtList() {
   File file = SPIFFS.open(BTLIST_PATH, "r");
   if (!file || file.isDirectory()) { btCount = 0; return false; }
-  char m[18], n[33], l[16];
+  char m[18], n[33], l[16], r[5];
   uint8_t c = 0;
   while (file.available() && c < 10) {
-    if (parseBt(file.readStringUntil('\n').c_str(), m, n, l)) {
+    if (parseBt(file.readStringUntil('\n').c_str(), m, n, l, r)) {
       strlcpy(bttargets[c].mac,   m, 18);
       strlcpy(bttargets[c].name,  n, 33);
       strlcpy(bttargets[c].label, l, 16);
+      strlcpy(bttargets[c].role,  r, 5);
       c++;
     }
   }
@@ -1351,23 +1368,24 @@ bool Config::initBtList() {
   return true;
 }
 
-// алиса: перезапись bt.csv из RAM (без ребута — сохранение живёт само)
+// алиса: перезапись bt.csv из RAM — всегда 4 колонки, пустые поля пустыми
 bool Config::saveBt() {
   File file = SPIFFS.open(BTLIST_PATH, "w");
   if (!file) return false;
-  for (uint8_t i = 0; i < btCount; i++) {
-    file.printf("%s\t%s", bttargets[i].mac, bttargets[i].name);
-    if (bttargets[i].label[0] != '\0') file.printf("\t%s", bttargets[i].label);
-    file.print("\n");
-  }
+  for (uint8_t i = 0; i < btCount; i++)
+    file.printf("%s\t%s\t%s\t%s\n", bttargets[i].mac, bttargets[i].name,
+                bttargets[i].label, bttargets[i].role);
   file.close();
   return true;
 }
 
-// алиса: добавить или обновить (дедуп по MAC, без учета регистра)
-bool Config::btAdd(const char* mac, const char* name, const char* label) {
+// алиса (И13): добавить или обновить. Дедуп по паре MAC+роль — один телефон
+// может быть и входной, и выходной целью. Роль нормализуем: не "in" — пусто.
+bool Config::btAdd(const char* mac, const char* name, const char* label, const char* role) {
   if (!mac || strlen(mac) != 17) return false;
-  int hit = btIndexByMac(mac);
+  char r[5];
+  strlcpy(r, (role && strcasecmp(role, "in") == 0) ? "in" : "", sizeof(r));
+  int hit = btIndexBy(mac, r);
   if (hit >= 0) {
     if (name  && name[0])  strlcpy(bttargets[hit].name,  name,  33);
     if (label && label[0]) strlcpy(bttargets[hit].label, label, 16);
@@ -1378,27 +1396,28 @@ bool Config::btAdd(const char* mac, const char* name, const char* label) {
   strlcpy(bttargets[btCount].mac,   mac,   18);
   strlcpy(bttargets[btCount].name,  name  ? name  : "", 33);
   strlcpy(bttargets[btCount].label, label ? label : "", 16);
+  strlcpy(bttargets[btCount].role,  r, 5);
   btCount++;
   saveBt();
   return true;
 }
 
-bool Config::btDel(const char* mac) {
-  int hit = btIndexByMac(mac);
+bool Config::btDel(const char* mac, const char* role) {
+  int hit = btIndexBy(mac, role);
   if (hit < 0) return false;
+  bool wasOut = (bttargets[hit].role[0] == '\0');
   for (int i = hit; i < btCount - 1; i++) bttargets[i] = bttargets[i + 1];
   btCount--;
-  //if (strcasecmp(store.btmac, mac) == 0) store.btmac[0] = '\0';  // удалили активную
-    if (strcasecmp(store.btmac, mac) == 0)
-         saveValue(store.btmac, "", sizeof(store.btmac));   // активную удалили — чистим и EEPROM
-
+  // алиса: активную (store.btmac) чистим только если удалили выходную запись с её MAC
+  if (wasOut && strcasecmp(store.btmac, mac) == 0)
+    saveValue(store.btmac, "", sizeof(store.btmac));
   saveBt();
   return true;
 }
 
-// алиса: сделать цель активной — MAC в хвост store (+ имя/лейбл для фолбэка)
+// алиса: сделать цель активной — только выходную; входные (И13) — заглушка
 bool Config::setBtActive(const char* mac, const char* name, const char* label) {
-  int hit = btIndexByMac(mac);
+  int hit = btIndexBy(mac, "");
   if (hit < 0) return false;
   saveValue(store.btmac, bttargets[hit].mac, sizeof(store.btmac));
   if (name  && name[0])  saveValue(store.btname,  name,  sizeof(store.btname));
@@ -1406,3 +1425,9 @@ bool Config::setBtActive(const char* mac, const char* name, const char* label) {
   return true;
 }
 
+// алиса (И13): сброс списка BT-целей без ребута — цели данные, не настройки
+void Config::btReset() {
+  btCount = 0;
+  if (store.btmac[0] != '\0') saveValue(store.btmac, "", sizeof(store.btmac));
+  saveBt();
+}

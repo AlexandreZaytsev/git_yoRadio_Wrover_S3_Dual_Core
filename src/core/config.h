@@ -182,6 +182,7 @@ struct bttarget_t
   char mac[18];
   char name[33];
   char label[16];
+  char role[5];   // алиса (И13): "" = выходная (потребитель, BT_OUT), "in" = входная (источник)
 };
 
 class Config {
@@ -253,13 +254,14 @@ class Config {
     bool saveWifi();
     bool saveWifiLive();
 
-    bool parseBt(const char* line, char* mac, char* name, char* label = nullptr);
+    bool parseBt(const char* line, char* mac, char* name, char* label = nullptr, char* role = nullptr);
     bool initBtList();
     bool saveBt();
-    bool btAdd(const char* mac, const char* name, const char* label);
-    bool btDel(const char* mac);
-    int  btIndexByMac(const char* mac);
+    bool btAdd(const char* mac, const char* name, const char* label, const char* role = "");
+    bool btDel(const char* mac, const char* role = "");
+    int  btIndexBy(const char* mac, const char* role = "");
     bool setBtActive(const char* mac, const char* name, const char* label);
+    void btReset();
 
     void setTimeConf();
     bool saveWifiFromNextion(const char* post);
