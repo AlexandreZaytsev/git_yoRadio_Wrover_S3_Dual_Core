@@ -1,10 +1,14 @@
   <div id="playerwrap" class="classchange">
 
-   <div id="logow">
+<div id="logow">
     <!-- алиса (И8): быстрые кнопки вход/выход; значение показывает бейдж (И12) -->
     <div class="qbtn local" id="qinbtn" data-command="qin" title="Вход: тап — следующий источник">IN</div>
     <div id="logocenter">
-      <div id="logo"></div>
+      <!-- алиса: лейбл типографикой + шестерёнка; старый SVG-лого и старая кнопка выпилены -->
+      <div id="logogroup">
+        <div id="logo"></div>
+        <div id="logolabel">ё<span>Radio</span></div>
+      </div>
       <div class="gb nb local" data-command="settings" title="Настройки">
         <svg viewBox="0 0 24 24" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"></path>
@@ -14,11 +18,18 @@
     </div>
     <div class="qbtn local" id="qoutbtn" data-command="qout" title="Выход: тап — следующий потребитель">OUT</div>
   </div>
- 
-  <div>
-    <div id="nameset" class="text"></div>
-    <div id="meta" class="text"></div>
+
+  <!-- алиса (И8/И12): ряд 2 — бейджи значений маршрута с тапами-навигацией -->
+  <div id="midrow">
+    <span class="badge local" id="bgsrc" data-command="bgsrc" title="Источник: RD радио / SD карта / BT приём. Тап — навигация">RD</span>
+    <div id="metawrap">
+      <div id="nameset" class="text"></div>
+      <div id="meta" class="text"></div>
+    </div>
+    <span class="badge local" id="bgsink" data-command="bgout" title="Потребитель: LOC локальный выход / BT_OUT. Тап — навигация">LOC</span>
   </div>
+
+
   <div id="playernav">
     <div class="cmdbutton gb" id="prevbutton" data-command="prev">
       <svg viewBox="0 0 24 24" class="stroke">

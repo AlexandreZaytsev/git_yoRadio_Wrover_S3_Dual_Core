@@ -1019,6 +1019,9 @@ function routeUpdate(rt){
   if(!rt) return;
   routeState.source = rt.source;
   routeState.sink   = rt.sink;
+  bgRender();
+
+
   // двухшаговый BT -> BT_OUT: источник уже увели с BT — доотправляем потребителя
   if(qSinkWant >= 0 && routeState.source !== 2){
     const want = qSinkWant;  qSinkWant = -1;
@@ -1028,7 +1031,11 @@ function routeUpdate(rt){
 
 function quickIn(){
   if(routeState.source < 0) return;              // маршрут ещё не приходил — ждём
-  websocket.send('setsource=' + (routeState.source + 1) % 3);   // 0 радио, 1 SD, 2 BT
+  let next = (routeState.source + 1) % 3;        // 0 радио, 1 SD, 2 BT
+  // BT-приём невозможен, пока потребитель — BT_OUT:
+  // пропускаем BT, кольцо замыкается сразу на RD (зеркало двухшагового quickOut)
+  if(next === 2 && routeState.sink === 1) next = 0;
+  websocket.send('setsource=' + next);
 }
 
 function quickOut(){
@@ -1041,6 +1048,48 @@ function quickOut(){
   }
   websocket.send('setsink=' + next);
 }
+
+// алиса (И12): тап по бейджу источника — навигация, не переключение
+function badgeTapSource(){
+  if(routeState.source === 2){ window.location.href = `http://${hostname}/settings.html`; return; }  // BT-приём -> настройки
+  toggleTarget(0, 'pleditorwrap');          // RD/SD -> редактор плейлиста
+}
+
+function badgeTapSink(){
+  if(routeState.sink === 1){ window.location.href = `http://${hostname}/settings.html`; return; }    // BT_OUT -> настройки (цели)
+  const eb = getId('eqalbutton');           // LOC -> эквалайзер
+  if(eb) toggleTarget(eb, 'equalizerbg');
+}
+
+
+
+
+
+
+const BG_SRC  = ['RD', 'SD', 'BT'];
+//const BG_SINK = ['LOCAL', 'BT OUT'];
+const BG_SINK = ['LOCAL', 'BT'];
+
+function bgFlash(el){
+  el.classList.remove('flash');
+  void el.offsetWidth;                       // перезапуск анимации
+  el.classList.add('flash');
+}
+
+function bgRender(){
+  const sb = getId('bgsrc');
+  if(sb && routeState.source >= 0){
+    const v = BG_SRC[routeState.source];
+    if(sb.textContent !== v){ sb.textContent = v; bgFlash(sb); }
+  }
+  const ob = getId('bgsink');
+  if(ob && routeState.sink >= 0){
+    const v = BG_SINK[routeState.sink];
+    if(ob.textContent !== v){ ob.textContent = v; bgFlash(ob); }
+  }
+}
+
+
 
 
 
@@ -1285,6 +1334,11 @@ function continueLoading(mode){
 //case "qsink": quickSink(); break;
           case "qin": quickIn(); break;
           case "qout": quickOut(); break;
+
+
+          case "bgsrc": badgeTapSource(); break;
+          case "bgout": badgeTapSink(); break;
+
 
           case "wifiexport": window.open(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime()); break;
           case "wifiimport": getId("file-upload").click(); break;

@@ -280,27 +280,3 @@ section { padding: 14px 12px 12px 12px; }
   color: var(--c-on-gold);
 }
 
-/* ============================================================
-   алиса (И8): быстрые кнопки маршрута в шапке плеера.
-   Контурные по правилу заливки: золото — только главные действия.
-   ============================================================ */
-.qbtn{
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;                     /* сверить с фактической высотой .gb в style.css */
-  padding: 0 10px;
-  margin: 0 3px;
-  border: var(--border-width-btn) solid var(--c-gold);
-  border-radius: var(--radius-pill);
-  background: var(--btn-ghost-bg);
-  color: var(--btn-ghost-text);
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-}
-.qbtn:active{
-  background: var(--btn-hover-bg);
-  color: var(--c-on-gold);
-}

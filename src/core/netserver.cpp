@@ -111,8 +111,19 @@ bool NetServer::begin(bool quiet) {
   webserver.onNotFound(handleNotFound);
   webserver.onFileUpload(handleUpload);
 
+webserver.on("/style.css", HTTP_GET, [](AsyncWebServerRequest *request){
+    if (SPIFFS.exists("/www/style.css")) {
+      AsyncWebServerResponse *response = request->beginResponse(SPIFFS, "/www/style.css", "text/css");
+      response->addHeader("Cache-Control", "no-cache");
+      request->send(response);
+    } else {
+      request->send(404, "text/plain", "style.css missing");
+    }
+  });
+
   webserver.serveStatic("/", SPIFFS, "/www/").setCacheControl("max-age=31536000");
-#ifdef CORS_DEBUG
+
+  #ifdef CORS_DEBUG
   DefaultHeaders::Instance().addHeader(F("Access-Control-Allow-Origin"), F("*"));
   DefaultHeaders::Instance().addHeader(F("Access-Control-Allow-Headers"), F("content-type"));
 #endif
@@ -1275,13 +1286,28 @@ void handleNotFound(AsyncWebServerRequest * request) {
     request->send(200, "text/html", netserver.nsBuf);
     return;
   }
+
+/*
   if (strcmp(request->url().c_str(), "/settings.html") == 0 || strcmp(request->url().c_str(), "/update.html") == 0 || strcmp(request->url().c_str(), "/ir.html") == 0){
     //request->send_P(200, "text/html", index_html);
     AsyncWebServerResponse *response = request->beginResponse_P(200, "text/html", index_html);
     response->addHeader("Cache-Control","max-age=31536000");
     request->send(response);
     return;
-  }
+*/
+if (strcmp(request->url().c_str(), "/settings.html") == 0 || strcmp(request->url().c_str(), "/update.html") == 0 || strcmp(request->url().c_str(), "/ir.html") == 0){
+    if (SPIFFS.exists("/www/index.html")) {
+      AsyncWebServerResponse *response = request->beginResponse(SPIFFS, "/www/index.html", "text/html");
+      response->addHeader("Cache-Control", "no-cache");
+      request->send(response);
+    } else {
+      AsyncWebServerResponse *response = request->beginResponse_P(200, "text/html", index_html);
+      response->addHeader("Cache-Control", "no-cache");
+      request->send(response);
+    }
+    return;
+
+}
   if (request->method() == HTTP_GET && request->url() == "/webboard") {
     request->send_P(200, "text/html", emptyfs_html);
     return;
@@ -1331,11 +1357,27 @@ void handleIndex(AsyncWebServerRequest * request) {
     }
 #endif
   if (strcmp(request->url().c_str(), "/") == 0 && request->params() == 0) {
+
+/*
     if(network.status == CONNECTED) {
       AsyncWebServerResponse *response = request->beginResponse_P(200, "text/html", index_html);
       response->addHeader("Cache-Control","max-age=31536000");
       request->send(response);
       //request->send_P(200, "text/html", index_html); 
+*/
+   if(network.status == CONNECTED) {
+      if (SPIFFS.exists("/www/index.html")) {
+        AsyncWebServerResponse *response = request->beginResponse(SPIFFS, "/www/index.html", "text/html");
+        response->addHeader("Cache-Control", "no-cache");
+        request->send(response);
+      } else {
+        AsyncWebServerResponse *response = request->beginResponse_P(200, "text/html", index_html);
+        response->addHeader("Cache-Control", "no-cache");
+        request->send(response);
+      }
+
+
+
     } else request->redirect("/settings.html");
     return;
   }

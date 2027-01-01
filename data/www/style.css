@@ -243,23 +243,140 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
   background: #2AD705;
   color: #ffffff;
 }
-
 /* ============================================================
-   алиса (И8): шапка плеера — IN … лого+шестерёнка … OUT
+   алиса (И8/И12): шапка плеера, ряд 2 (бейджи маршрута),
+   единая ширина рядов = ширина громкости (440).
+   Все правки этой сборки — ниже; базовые правила выше не тронуты.
    ============================================================ */
-#logow { justify-content: space-between; gap: 8px; }
-#logocenter { flex: 1; display: flex; align-items: center; justify-content: center; }
-#logocenter #logo { flex: 0 1 auto; margin: 0 6px; }
-.qbtn{
+
+/* --- единая ширина рядов: 440 = 400 контента + вынос в паддинг --- */
+#logow, #playernav, #volslider, #sdslider, #playlist, #midrow {
+  width: 440px;
+  margin-left: -20px;
+  margin-right: -20px;
+}
+@media screen and (max-width: 480px) {
+  #logow, #playernav, #volslider, #sdslider, #playlist, #midrow {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+
+/* --- шапка: жёсткая сетка 72 | центр | 72 — края прибиты гвоздями --- */
+#logow {
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  gap: 8px;
+  align-items: center;
+  width: 440px;
+  margin-left: -20px;
+  margin-right: -20px;
+}
+#logocenter { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+#logogroup { display: flex; align-items: center; gap: 8px; }
+
+#logolabel {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 45px;
+  letter-spacing: 2px;
+  color: var(--accent-color);
+  line-height: 1;
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* шестерёнка: маленький круг, а не 54-й гигант из базовых .gb */
+
+#logocenter .gb { width: 32px; height: 32px; padding: 0; border-width: 2px; opacity: .85; }
+#logocenter .gb svg { width: 20px; height: 20px; }
+
+#logocenter .gb:active { opacity: 1; top: 1px; }
+
+
+/* --- пилюли IN/OUT: габарит 72x28, единый с бейджами (вариант 1) --- */
+.qbtn {
   flex: 0 0 auto;
   display: inline-flex; align-items: center; justify-content: center;
-  height: 44px; width: 58px;              /* фиксированная ширина: IN и OUT одинаковые */
-  padding: 0;
-  border: var(--accent-color) 2.5px solid; border-radius: 22px;
-  background: transparent; color: var(--accent-color);
-  font-size: 15px; font-weight: bold; letter-spacing: 1px;
+  width: 72px; height: 38px; padding: 0;
+  border: var(--accent-color) 2.5px solid; border-radius: 19px;
+  font-weight: bold; font-size: 17px; color: var(--accent-color);
   cursor: pointer; user-select: none; -webkit-tap-highlight-color: rgba(255,255,255,0);
+  position: relative;
+  align-self: end;   /* привязка пилюль к нижнему краю сетки шапки */
 }
-.qbtn:active{ position: relative; top: 2px; background: var(--accent-dark); color: var(--main-bg-color); }
-@media screen and (max-width: 420px) { .qbtn { width: 52px; height: 42px; } }
-@media screen and (max-width: 360px) { .qbtn { width: 46px; height: 40px; font-size: 13px; } }
+
+
+.qbtn:active { top: 1px; background: var(--accent-dark); color: var(--main-bg-color); }
+
+/* --- бейджи ряда 2: тот же габарит, тап — навигация, вспышка при смене --- */
+.badge {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 72px; height: 28px; padding: 0;
+  border: var(--accent-color) 2.5px solid; border-radius: 14px;
+  background: transparent; color: var(--accent-color);
+  font-weight: bold; font-size: 13px; letter-spacing: 0.5px;
+  cursor: pointer; user-select: none; -webkit-tap-highlight-color: rgba(255,255,255,0);
+  position: relative;
+}
+.badge:active { top: 1px; background: var(--accent-dark); color: var(--main-bg-color); }
+.badge.flash { animation: bgflash .8s ease-out 1; }
+@keyframes bgflash {
+  0%   { background: var(--accent-dark); color: var(--main-bg-color); }
+  100% { background: transparent;        color: var(--accent-color); }
+}
+
+/* --- ряд 2: бейджи к верхнему краю, метаданные по центру вертикали --- */
+
+#midrow {
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  gap: 8px;
+  align-items: start;
+  margin-top: 2px;
+}
+
+#metawrap { flex: 1 1 auto; min-width: 0; overflow: hidden; text-align: center; align-self: center; }
+
+#metawrap #nameset { margin: 8px 0; min-height: 26px; }
+#metawrap #meta    { margin: 0 0 8px; }
+#metawrap #nameset, #metawrap #meta {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+
+/* --- узкие экраны: пилюли и бейджи сжимаются синхронно с кругами --- */
+
+@media screen and (max-width: 420px) {
+  .qbtn, .badge { width: 56px; height: 26px; font-size: 12px; }
+  .qbtn { height: 30px; font-size: 14px; border-radius: 15px; }
+  #logow, #midrow { grid-template-columns: 56px 1fr 56px; }
+}
+@media screen and (max-width: 360px) {
+  .qbtn, .badge { width: 48px; height: 24px; font-size: 11px; }
+  .qbtn { height: 26px; font-size: 12px; border-radius: 13px; }
+  #logow, #midrow { grid-template-columns: 48px 1fr 48px; }
+}
+
+#nameset, #meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;  /* длинное имя обрежется с многоточием */
+}
+#midrow .badge {
+  flex: 0 0 auto;          /* бейджи не сжимаются, всегда видны целиком */
+}
+
+/* алиса: растровый лого больше не нужен — есть типографика #logolabel */
+#logo { display: none; }
+
+/* алиса (И8): имя версии в подвале плеера */
+#copy::after {
+  content: " · Сокол тысячелетия";
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: var(--accent-color);
+}
