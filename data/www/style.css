@@ -243,3 +243,23 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
   background: #2AD705;
   color: #ffffff;
 }
+
+/* ============================================================
+   алиса (И8): шапка плеера — IN … лого+шестерёнка … OUT
+   ============================================================ */
+#logow { justify-content: space-between; gap: 8px; }
+#logocenter { flex: 1; display: flex; align-items: center; justify-content: center; }
+#logocenter #logo { flex: 0 1 auto; margin: 0 6px; }
+.qbtn{
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 44px; width: 58px;              /* фиксированная ширина: IN и OUT одинаковые */
+  padding: 0;
+  border: var(--accent-color) 2.5px solid; border-radius: 22px;
+  background: transparent; color: var(--accent-color);
+  font-size: 15px; font-weight: bold; letter-spacing: 1px;
+  cursor: pointer; user-select: none; -webkit-tap-highlight-color: rgba(255,255,255,0);
+}
+.qbtn:active{ position: relative; top: 2px; background: var(--accent-dark); color: var(--main-bg-color); }
+@media screen and (max-width: 420px) { .qbtn { width: 52px; height: 42px; } }
+@media screen and (max-width: 360px) { .qbtn { width: 46px; height: 40px; font-size: 13px; } }

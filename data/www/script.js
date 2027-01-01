@@ -958,11 +958,17 @@ function fillBtScanList(list){
   list.forEach(function(dev){
     const li = document.createElement('li');
     li.textContent = (dev.name || '(без имени)') + ' — ' + dev.mac;
-    if(dev.mac === btScanChosen) li.style.background = 'var(--accent-dark,#c8b560)';
+//    if(dev.mac === btScanChosen) li.style.background = 'var(--accent-dark,#c8b560)';
+    if(dev.mac === btScanChosen) li.classList.add('chosen');
+
     li.onclick = function(){
       btScanChosen = dev.mac;
-      box.querySelectorAll('li').forEach(function(x){ x.style.background = ''; });
-      li.style.background = 'var(--accent-dark,#c8b560)';
+      //box.querySelectorAll('li').forEach(function(x){ x.style.background = ''; });
+      //li.style.background = 'var(--accent-dark,#c8b560)';
+      box.querySelectorAll('li').forEach(function(x){ x.classList.remove('chosen'); });
+      li.classList.add('chosen');
+
+
       // как pickWifi: есть в сохранённых — скролл к ряду; нет — ряд в хвост
       let target = null;
       document.querySelectorAll('#btsavedlist .credential').forEach(function(r){
@@ -998,6 +1004,45 @@ function btConnState(ok){
   btScanStatus(ok ? ('играет: ' + (nm || mac))
                   : ('не подключился: ' + (nm || mac) + ' — проверь колонку'));
 }
+
+
+// ============================================================
+// алиса (И8): быстрые кнопки вход/выход в шапке плеера.
+// Кнопки — чистые переключатели, значения маршрута показывает
+// только состояние (бейджи — этап И12). routeUpdate живёт здесь,
+// routes.js больше не загружается, а onMessage его уже зовёт.
+// ============================================================
+var routeState = { source: -1, sink: -1 };
+var qSinkWant  = -1;              // отложенный setsink=1: BT -> BT_OUT невозможно напрямую
+
+function routeUpdate(rt){
+  if(!rt) return;
+  routeState.source = rt.source;
+  routeState.sink   = rt.sink;
+  // двухшаговый BT -> BT_OUT: источник уже увели с BT — доотправляем потребителя
+  if(qSinkWant >= 0 && routeState.source !== 2){
+    const want = qSinkWant;  qSinkWant = -1;
+    websocket.send('setsink=' + want);
+  }
+}
+
+function quickIn(){
+  if(routeState.source < 0) return;              // маршрут ещё не приходил — ждём
+  websocket.send('setsource=' + (routeState.source + 1) % 3);   // 0 радио, 1 SD, 2 BT
+}
+
+function quickOut(){
+  if(routeState.sink < 0) return;
+  const next = (routeState.sink + 1) % 2;        // 0 локально, 1 BT_OUT
+  if(next === 1 && routeState.source === 2){
+    qSinkWant = 1;                               // BT×BT_OUT невозможно — сначала источник
+    websocket.send('setsource=0');
+    return;
+  }
+  websocket.send('setsink=' + next);
+}
+
+
 
 // алиса: слушатели BT-панели — вызывается из веток настроек и AP-режима
 function wireBtPanel(){
@@ -1235,6 +1280,11 @@ function continueLoading(mode){
 
           case "btexport": window.open(`http://${hostname}/data/bt.csv`+"?"+new Date().getTime()); break;
           case "btimport": getId("btfile-upload").click(); break;
+
+//case "qsrc": quickSource(); break;
+//case "qsink": quickSink(); break;
+          case "qin": quickIn(); break;
+          case "qout": quickOut(); break;
 
           case "wifiexport": window.open(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime()); break;
           case "wifiimport": getId("file-upload").click(); break;
