@@ -364,3 +364,13 @@ git archive --format=zip --output=<путь>\yoRadio.vs-v1.0.0.zip --prefix=yoRa
 | v1 | 04.12.2026 | PING/PONG, BTOUT 1/0, STAT, EVT MODE |
 | v1.1 | 19.12.2026 | BTSCAN=1, BTDEV, BTSCAN DONE, BTMAC; META TITLE/ARTIST, BTNAME (шаг 4) |
 | v1.2 | 23.12.2026 | BTCONN=<mac> — принудительный коннект по MAC (Б2); MAC в NVS применяется на буте |
+
+
+
+## N. Команды вебморды (ws) — mute (И14)
+
+| Команда | Смысл | Ответ/статус |
+|---|---|---|
+| `mute=1/0` | включить/снять программный мьют всего тракта | `{"mute":0/1}` всем клиентам; статус входит в первичный GETINDEX |
+
+Детали — docs/фича_мьют_01.01.2027.md.

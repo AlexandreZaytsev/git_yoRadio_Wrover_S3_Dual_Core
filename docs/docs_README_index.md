@@ -15,6 +15,10 @@
 | plan-single-to-dual.md | План перехода single -> dual |
 | dual core yoRadio Wrover_S3_pinout.xlsx | Распиновка Wrover/S3 |
 | v1.7_PL-01_wifi_import_playlist.md | Разбор и фикс PL-01 (контракт /upload?type=) |
+| фича_мьют_01.01.2027.md | Программный мьют всего тракта (И14), 01.01.2027 |
+| ENVIRONMENT.md | Среда разработки: пути, адрес устройства, заливка вебморды curl'ом |
+| cmd.txt | Личная шпаргалка команд: pio/git, dual core, скрипт сжатия для Э1 |
+
 
 ## Открытые хвосты (следующие работы)
 
