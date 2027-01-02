@@ -52,7 +52,6 @@ pio device monitor --port COM4 2>&1 | Tee-Object -FilePath ..\tests\Log\firmware
 ```powershell
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\wrover-firmware
 pio device monitor --port COM4 2>&1 | Tee-Object -FilePath D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\Log\firmwareWroverLogCom4.txt
-
 ```
 
 Окно 2 (S3):
@@ -60,7 +59,6 @@ pio device monitor --port COM4 2>&1 | Tee-Object -FilePath D:\myProjects\Progect
 ```powershell
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
 pio device monitor --port COM3 2>&1 | Tee-Object -FilePath D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\tests\Log\firmwareS3LogCom3.txt
-
 ```
 
 Останов монитора: Ctrl+C в терминале — он завершится, запись в файл вместе
@@ -146,7 +144,6 @@ cd tests\06_wrover_dual_mode               # двухрежимный Wrover (э
   могут прийти с потерей байтов (`STATBTOUT 1` -> `ERR UNKNOWN`) — не дефект;
   reconcile на стороне S3 доталкивает маршрут, восстанавливать вручную не нужно.
 
-
 ### 7а. Протокол v1.1 — BT-скан и MAC-цель (реализация и приёмка: 19–23.12.2026)
 
 | Сообщение | Откуда | Смысл |
@@ -169,7 +166,6 @@ cd tests\06_wrover_dual_mode               # двухрежимный Wrover (э
 - Сторона S3: таблица скана в RAM (до 16 устройств), списки `scanMac/scanName`,
   страховка по таймауту 15 с (если BTSCAN DONE потерялся).
 
-
 ### 7б. Протокол v1.2 — принудительный коннект по MAC (Б2; приёмка 23.12.2026)
 
 | Сообщение | Откуда | Смысл |
@@ -188,11 +184,12 @@ cd tests\06_wrover_dual_mode               # двухрежимный Wrover (э
   `BTMAC=` — при следующем входе в SOURCE коннект пойдёт к правильной цели.
 - Сторона S3 (wrlink): `sendBtconn()` — отправка сразу, ретрай раз в 2 с
   до ACK (вентиль `s_statSeen`); `OK BTCONN` и `ERR BTCONN` снимают ретрай.
-- Морда: кнопка ▶ у цели шлёт `BTMAC` + `BTCONN` подряд.
+- Морда: кнопка ▶ у цели шлёт по ws одну команду `btconn=mac|имя||`;
+  пара `BTMAC` + `BTCONN` по UART — забота прошивки S3 (она собирает её из
+  bt.csv). В script.js двойной отправки нет.
 - Приёмка 23.12.2026: переключение целей Лайт 2 <-> Mifa_A20 из морды,
   бут-коннект по MAC (коннект встаёт за 13–25 с), звук подтверждён на обеих
   колонках; 5 рестартов BTCONN подряд без крэшей.
-
 
 ## 8. Жесты управления (сведено 04.12.2026; toggle ENC2 проверен в бою)
 
@@ -209,7 +206,9 @@ cd tests\06_wrover_dual_mode               # двухрежимный Wrover (э
 - Чистые оси Р1 (06.12.2026): тогл BT_OUT НЕ трогает источник. Единственный
   вынужденный случай: включение BT_OUT при активном BT-входе — источник тихо
   возвращается на прежний (откат), иначе ось упирается в `[ROUTE] отказ`.
-- Вебморда — страница маршрутов (шаг 3, в работе).
+- Вебморда (02.01.2027): И8 готово (шапка, бейджи, тапы); tune-страница
+  routesfrm.html работает (якоря, табы source/sink, BT- и wifi-панели);
+  wifi out — фронт готов, прошивка ждёт И15 (см. §15).
 - Соглашение по жестам: короткие жесты — частые операции (зеркалятся на обоих
   энкодерах), двойной клик — переключение оси маршрутизатора (ENC1 — ось
   источников, ENC2 — ось потребителя), долгое нажатие — режимы.
@@ -221,55 +220,40 @@ cd tests\06_wrover_dual_mode               # двухрежимный Wrover (э
 ## 9. Dev-цикл вебморды (загрузка файлов без перепрошивки)
 
 Файлы заливаются POST'ом на `/webboard`; обработчик пишет их в `/www/`
-(исключения — `wifi.csv` и `playlist.csv`, они в `/data/`):
+(исключения — `wifi.csv` и `playlist.csv`, они в `/data/`).
+Боевой адрес устройства: `http://192.168.1.4`.
 
 ```powershell
-curl.exe -F "file=@routes.html" http://192.168.1.4/webboard
-curl.exe -F "file=@routes.js"   http://192.168.1.4/webboard
+# HTML / JS / CSS — на /webboard, поле "file" или "<имя>=@":
+curl.exe -F "options.html=@%REPO%\data\www\options.html" http://192.168.1.4/webboard
+curl.exe -F "routesfrm.html=@%REPO%\data\www\routesfrm.html" http://192.168.1.4/webboard
+curl.exe -F "script.js=@%REPO%\data\www\script.js" http://192.168.1.4/webboard
+curl.exe -F "style.css=@%REPO%\data\www\style.css" http://192.168.1.4/webboard
+curl.exe -F "style_tokens.css=@%REPO%\data\www\style_tokens.css" http://192.168.1.4/webboard
 
+# можно несколько файлов разом:
+curl.exe -F "file=@a.html" -F "file=@b.js" http://192.168.1.4/webboard
 
-curl.exe -F "routes.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\routes.html" http://192.168.1.4/webboard
-curl.exe -F "routes.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\routes.js"     http://192.168.1.4/webboard
-curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\script.js"     http://192.168.1.4/webboard
+# CSV: wifi.csv и playlist.csv — поля "wifile"/"plfile" на /upload с ?type=:
+curl.exe -F "wifile=@%REPO%\data\wifi.csv" "http://192.168.1.4/upload?type=wifi"
+curl.exe -F "plfile=@%REPO%\data\playlist.csv" "http://192.168.1.4/upload?type=playlist"
 
-тест для вебморды - настройка wifi выпадающим списком 
-curl.exe -F "options.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\options.html" http://192.168.1.6/webboard
-curl.exe -F "script.js=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\script.js" http://192.168.1.6/webboard
-
-
-curl.exe -v -F "options.html=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\options.html" http://192.168.4.1/webboard 2>&1 | Select-Object -Last 5
-
-curl.exe -v -F "style.css=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\www\style.css" http://192.168.4.1/webboard 2>&1 | Select-Object -Last 5
-
-
-веб морда 
-
-curl.exe -F "wifi.csv=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\wifi.csv" http://192.168.1.7/webboard
-
-curl.exe -F "playlist.csv=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\playlist.csv" http://192.168.1.7/webboard
-
-так не работает
-curl.exe -F "bt.csv=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\bt.csv" http://192.168.1.7/webboard
-
-а так работает
-curl.exe -F "btfile=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core\data\bt.csv" http://192.168.1.7/upload
-
-
+# bt.csv — поле "btfile" на /upload с ?type=bt:
+curl.exe -F "btfile=@%REPO%\data\bt.csv" "http://192.168.1.4/upload?type=bt"
 ```
 
 - обязательно `curl.exe` — голый `curl` в PowerShell это псевдоним
   `Invoke-WebRequest`, с `-F` он не справится;
-- можно несколько файлов разом: `curl.exe -F "file=@a.html" -F "file=@b.js" http://IP/webboard`;
+- **контракт PL-01 (обязателен):** назначение загрузки сервер определяет по
+  точному имени поля (`wifile`/`btfile`/`plfile`) И типу в query
+  (`/upload?type=wifi|bt|playlist`). Без `?type=` файл bt.csv попадает
+  в `/data/` — так «не работает»; путь всегда с `?type=` (урок PL-01,
+  полный разбор — docs/v1.7_PL-01_wifi_import_playlist.md);
 - во время загрузки обработчик шлёт `PR_STOP` — плеер на секунду затихает, это норма;
 - проверка доставки: `http://IP/test.txt` — несжатый файл отдаётся напрямую
   (plain-first), проверено 03.12.2026;
 - удаление файлов webboard не поддерживает; полная очистка — `?clearspiffs`
   (стирает и wifi.csv/playlist.csv — осторожно).
-
-Проверено 03.12.2026: `test.txt` («plain-first ok») залит через `curl.exe`,
-открыт по `http://192.168.1.4/test.txt`.
-
----
 
 ## 10. Типовой цикл проверки: этап 9, шаг 2 (выполнен 03.12.2026, 7/7)
 
@@ -297,20 +281,18 @@ curl.exe -F "btfile=@D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_
 
 1. Бут в SOURCE с непустым NVS-`mac`: лог `[BT] boot connect by MAC ...`,
    родная строка библиотеки `==> a2dp connecting to: ...`.
-2. ▶ по цели в морде → `BTMAC` + `BTCONN` → оба ACK → рестарт в SOURCE →
-   коннект к новой цели по MAC (13–25 с) → `conn=1`, звук.
+2. ▶ по цели в морде → ws `btconn=mac|имя||` → S3 шлёт `BTMAC` + `BTCONN` →
+   оба ACK → рестарт в SOURCE → коннект к новой цели по MAC (13–25 с) →
+   `conn=1`, звук.
 3. Цели: Яндекс Лайт 2 (ec:34:e2:92:f7:93), Mifa_A20 (f4:4e:fd:9c:e0:bc) —
    звук подтверждён на обеих; цели хранятся в `bt.csv` (3 записи).
 4. Скан эфира поверх активного коннекта — поток не рвётся.
-5. Известный хвост морды: надпись «подключаю: …» не снимается по факту CONN=1
-   (правка routes.js — заменить на «играет: …»).
+5. Статусы «подключаю/играет/не подключился» — закрыто 02.01.2027
+   (функция `btConnState` в script.js; хвост «надпись не снимается» устарел).
 6. Громкость BT-цели отдельная: после коннекта Алиса-колонка может стартовать
    с нулевой громкостью Bluetooth («Алиса, громкость максимальная»).
 
-
 ---
-
-
 
 ## 11. Git-конвейер (два клона: дом и работа)
 
@@ -338,11 +320,12 @@ git reset --hard origin/main         # локальные коммиты не н
 ```powershell
 git archive --format=zip --output=<путь>\yoRadio.vs-v1.0.0.zip --prefix=yoRadio.vs-v1.0.0/ v1.0.0 ':(exclude)hardware' ':(exclude)data_original'
 ```
+
 ## 12. Диагностика паник и «поздних» падений
 
 Монитор с декодером паник: `pio device monitor --filter esp32_exception_decoder`
 Тест этапа 9, шаг 3 (маршруты): SD играет → «радио × LOCAL» → пауза 15 с → «SD × BT_OUT» → пауза 15 с → 2–3 цикла; потом 3–5 мин покоя с открытой страницей (ловля «поздних» паник). MP3 error -2/-6/-9 в момент переключений — норма декодера.
----
+
 ---
 
 ## 13. Дисплей: конфиги этапа 9, шаг 4
@@ -365,12 +348,57 @@ git archive --format=zip --output=<путь>\yoRadio.vs-v1.0.0.zip --prefix=yoRa
 | v1.1 | 19.12.2026 | BTSCAN=1, BTDEV, BTSCAN DONE, BTMAC; META TITLE/ARTIST, BTNAME (шаг 4) |
 | v1.2 | 23.12.2026 | BTCONN=<mac> — принудительный коннект по MAC (Б2); MAC в NVS применяется на буте |
 
+## 15. Команды вебморды (ws) — полный справочник
 
+Канал: WebSocket, команды отправляет script.js, обрабатывает прошивка S3.
+Ответы на команды — json-объекты тем же каналом; события (btitem, conn, ...)
+шлются по инициативе сервера.
 
-## N. Команды вебморды (ws) — mute (И14)
+### 15.1 Маршрутизация
 
-| Команда | Смысл | Ответ/статус |
+| Команда | Смысл | Ответ/события |
 |---|---|---|
-| `mute=1/0` | включить/снять программный мьют всего тракта | `{"mute":0/1}` всем клиентам; статус входит в первичный GETINDEX |
+| `setsource=<n>` | сменить источник (0=RADIO, 1=SD, 2=BT) | статусы через бейджи (getindex) |
+| `setsink=<n>` | сменить потребителя (0=LOCAL, 1=BT_OUT, 2=WIFI_OUT) | статусы через бейджи (getindex) |
+| `wifiout=ssid\|лейбл\|\|` | подключить wifi-цель (repeater); зеркально `btconn=` | **И15 — прошивка пока игнорирует**; фронт шлёт сразу, статус «подключаю: …» |
 
-Детали — docs/фича_мьют_01.01.2027.md.
+### 15.2 Состояние (poll при открытии страниц)
+
+| Команда | Смысл | Ответ |
+|---|---|---|
+| `getindex` | первичный снимок состояния плеера | json (источник, потребитель, громкость, метаданные, mute) |
+| `getsystem` | системная информация | json |
+| `getscreen` | состояние экрана | json |
+| `gettimezone` | часовой пояс | json |
+| `getweather` | погода | json |
+| `getcontrols` | настройки управления/энкодеров | json |
+| `getactive` | активная страница/режим морды | json |
+
+### 15.3 BT-панель (Settings, tune)
+
+| Команда | Смысл | Ответ/события |
+|---|---|---|
+| `btscan` | запустить скан эфира (S3 ставит потребителя в BT_OUT на время скана, пауза 4 с, потом BTSCAN) | `btscanlist` — найденные устройства |
+| `getbtlist` | запрос сохранённого bt.csv | поток `btitem` (по строке), конец — `btend` |
+| `getbtscan` | запрос текущего скана (для доживания страницы) | поток `btscanlist`/`btend` |
+| `btconn=mac\|имя\|\|` | подключить BT-цель по MAC | S3 шлёт `BTMAC`+`BTCONN` по UART (§7б); события `conn` ведут статусы («подключаю/играет/не подключился», btConnState) |
+| Сохранение списка | Save/Import bt.csv | POST `/upload?type=bt` (§9), без ребута |
+
+### 15.4 Настройки и режимы
+
+| Команда | Смысл | Ответ |
+|---|---|---|
+| `setts=OPEN` / `setts=CLOSE` | страница настроек открыта/закрыта (S3 держит паузу и приглушение) | json |
+| `newmode=<n>` | смена режима (страница) | json |
+| `reboot` / `format` / `reset` | ребут / формат SPIFFS / сброс настроек | json |
+| `reset=<имя>` | сброс отдельной настройки | json |
+| `mdnsname=<имя>` | сменить mDNS-имя | json |
+| `rebootmdns` | перезапуск mDNS | json |
+| `bass=<n>` / `middle=<n>` / `trebble=<n>` | тембры | json |
+| `volume=<n>` | громкость | json |
+| `mute=1/0` | **И14** программный мьют всего тракта (вебформа + кнопка плеера); отдельно существует давний аппаратный мьют на пин усилителя — не путать | `{"mute":0/1}` всем клиентам; статус входит в первичный GETINDEX |
+| `wifireboot` | перезапуск wifi-модуля | json (проверить) |
+
+- Детали мьюта — docs/фича_мьют_01.01.2027.md.
+- Пометку «(проверить)» снять после сверки с обработчиками netserver.cpp:
+  где прошивка реально ветвится, а где команда — заглушка.
