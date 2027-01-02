@@ -21,19 +21,47 @@ pio run -t upload        # собрать + прошить S3 (env master_i2s_s3
 pio device monitor       # лог S3: [RX] [WROVER] [BT] — COM3
 ```
 
+Без `-e` собирается `default_envs` = `master_i2s_s3_pcb2`. Про выбор платы —
+раздел 1а. Базовый env `master_i2s_s3` напрямую не собирать (защита `#error`).
+
 ## 1а. Развилка платы PCB v1/v2 (с 25.12.2026)
 
 Железо идёт двумя ревизиями платы, прошивки собираются только через
-соответствующий env — пины и тип дисплея вшиты в сборку, правкой кода
-не переключаются:
+соответствующий env — макрос платы (`-D PCB_V1` / `-D PCB_V2`) вшивается в
+сборку, правкой кода не переключается:
 
 - **PCB v1** — дисплей ILI9341. Железо в пути, прошивка не обкатана.
-- **PCB v2** — дисплей ST7735. Отлаженная конфигурация, основной вариант.
+- **PCB v2** — дисплей ST7735. Отлаженная конфигурация, основной вариант
+  (и `default_envs` в обоих platformio.ini).
 
-| Плата | env основной прошивки (S3) | env Wrover |
+| Прошивка | env PCB v1 | env PCB v2 |
 |---|---|---|
-| PCB v1 | `master_i2s_s3_pcb1` | `wrover_dual_pcb1` |
-| PCB v2 | `master_i2s_s3_pcb2` | `wrover_dual_pcb2` |
+| Основная (S3) | `master_i2s_s3_pcb1` | `master_i2s_s3_pcb2` |
+| Wrover-плечо | `wrover_dual_pcb1` | `wrover_dual_pcb2` |
+
+Устройство env — одинаковое в обоих ini (корень и wrover-firmware/):
+
+- базовый env (`master_i2s_s3` / `wrover_dual`) — без макроса платы, только
+  источник для extends. Напрямую его не собирать: `options_master_s3.h` /
+  `options_slave_wrover.h` выдают `#error` — защита от сборки без выбора платы;
+- pcb-env — extends базового с добавлением `-D PCB_V1` / `-D PCB_V2`;
+- в S3-ini pcb-env дополнительно правит build_src_filter: в pcb1
+  перевключается `displays/displayILI9341.cpp` и отключается
+  `displayST7735.cpp` (последний совпавший фильтр выигрывает), в pcb2 —
+  наоборот. В wrover-ini макроса достаточно — Wrover дисплей не водит;
+- порты COM3 (S3) и COM4 (Wrover) заданы в базовых env и наследуются pcb-env'ами.
+
+Команды (из корня репо):
+
+```powershell
+# S3, основная прошивка
+pio run -e master_i2s_s3_pcb2 -t upload   # PCB v2 (default_envs — можно и без -e)
+pio run -e master_i2s_s3_pcb1 -t upload   # PCB v1
+
+# Wrover, плечо
+pio run -d wrover-firmware -t upload                    # PCB v2 (default_envs)
+pio run -d wrover-firmware -e wrover_dual_pcb1 -t upload   # PCB v1
+```
 
 Вилки пинов: `#if defined(PCB_V1)` / `#if defined(PCB_V2)` в
 `config/options_master_s3.h` (дисплей, I2S, SDIO, кнопки) и
@@ -49,7 +77,9 @@ git checkout pcb_v2_baseline -- config/
 
 ```powershell
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
-pio run -d wrover-firmware -t upload     # собрать + прошить Wrover (env wrover_dual, COM4)
+pio run -d wrover-firmware -t upload     # собрать + прошить Wrover
+# env: wrover_dual_pcb2 (default) / wrover_dual_pcb1; базовый wrover_dual
+# напрямую не собирать — #error, см. раздел 1а. COM4.
 
 pio run -d wrover-firmware -t clean
 pio run -d wrover-firmware -t upload
@@ -66,7 +96,7 @@ pio device monitor --port COM4 2>&1 | Tee-Object -FilePath ..\tests\Log\firmware
 
 Пути в `wrover-firmware/platformio.ini` — на уровень вверх от подпроекта:
 `lib_extra_dirs = ../libs` (ESP32-A2DP 1.8.12 вендорена в `libs/`),
-`-I../config`.
+`-I../config` в build_flags.
 
 Как снять два лога одновременно (Wrover + S3): VSCode-терминал один не даст,
 поэтому два окна PowerShell.
@@ -120,7 +150,7 @@ pio device monitor       # счётчики [RING] fill/ins/skip/drop — COM4
 ```powershell
 cd tests\01_i2s_duplex\duplex_tone         # S3-мастер duplex-тон, COM3
 cd tests\01_i2s_duplex\wrover_siren_slave  # Wrover слейв-сирена, COM4
-cd tests\02_wrover_master_dac              # Wrover мастер -> ЦАП, COM4
+cd tests\02_wrover_master_dac              # Wroвер мастер -> ЦАП, COM4
 cd tests\03_wrover_slave_a2dp_sink         # Wrover A2DP sink напрямую, COM4
 cd tests\06_wrover_dual_mode               # двухрежимный Wrover (этап 9, шаг 1) — АРХИВ
 # в каждом каталоге: pio run -t upload  /  pio device monitor
