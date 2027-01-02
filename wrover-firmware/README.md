@@ -22,8 +22,17 @@ Wrover стартует сразу в нужном режиме.
 
 ```powershell
 # из корня репозитория
-pio run -d wrover-firmware -t upload     # собрать + прошить Wrover (env wrover_dual, COM4)
-pio device monitor -d wrover-firmware    # лог Wrover: [MODE] [RING] [SRC] [BT] — COM4
+pio run -d wrover-firmware -t upload     # собрать + прошить Wrover
+# env: wrover_dual_pcb2 (default) / wrover_dual_pcb1; базовый wrover_dual
+# напрямую не собирать — #error, см. docs/commands.md, раздел 1а. COM4.
+```
+
+Лог Wrover: `[MODE] [RING] [SRC] [BT]` — **COM4**. Монитор — только из каталога
+подпроекта (cd, без `-d`), иначе монитору подсовывается корневой ini:
+
+```powershell
+cd wrover-firmware
+pio device monitor --port COM4
 ```
 
 Полный цикл и снятие двух логов одновременно — в `docs/commands.md`, раздел 2.
@@ -35,6 +44,8 @@ pio device monitor -d wrover-firmware    # лог Wrover: [MODE] [RING] [SRC] [B
 
 ```ini
 lib_extra_dirs = ../libs   # ESP32-A2DP 1.8.12 (sha 83ea80a) — вендорена в libs/ корня
+
+build_flags =
   -I../config              # общие конфиги — в config/ корня
 ```
 
@@ -42,6 +53,11 @@ lib_extra_dirs = ../libs   # ESP32-A2DP 1.8.12 (sha 83ea80a) — вендоре�
 выше репо) и не убирать `../` (иначе ищется `wrover-firmware/libs`, а его нет).
 Грабли проверены на практике 05.12.2026 — сборка падает на
 `BluetoothA2DPSink.h: No such file or directory`.
+
+Развилка платы PCB v1/v2 — как в корневом проекте: базовый env `wrover_dual`
+без макроса платы (защита `#error`), pcb-env'ы добавляют `-D PCB_V1`/`-D PCB_V2`.
+Wrover дисплей не водит, поэтому кроме макроса в pcb-env ничего нет.
+Подробности — `docs/commands.md`, раздел 1а.
 
 ## Памятка: BluetoothA2DPSource — только позднее создание
 
