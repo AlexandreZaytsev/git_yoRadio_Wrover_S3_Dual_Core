@@ -1,13 +1,12 @@
 /* ============================================================
    yoRadio v9 webui - design tokens (layer above stock theme)
-   Э0: подключение ни к одной странице не выполнялось.
-   Э1/D1: подключение выполняется постранично в рамках правок Э1
-   (WI-FI -> routes -> SCREEN -> CONTROLS).
+   Подключён на всех страницах после theme.css.
    Значения НЕ дублируются из theme.css - только ссылки var(...),
    чтобы смена темы продолжала работать.
    Правила: ключи конфигурации не переименовывать никогда;
    идентификаторы кода выравнивать только в плановые правки.
    ============================================================ */
+
 
 :root {
   /* --- ШИРИНЫ (И1) - фактические значения из style.css --- */
@@ -83,23 +82,40 @@
 }
 
 /* ============================================================
-   Э1/D1: применения токенов к существующим классам (постранично)
+   Э1/D1: применения токенов — консолидировано
+   (работают только последние значения прежних дублей)
    ============================================================ */
-section { padding: var(--pad-block); }
-.flex-row { padding: 0 0 var(--gap-block) 0; }
-.fb { padding: 6px 14px; min-width: 0; margin-left: 8px; font-size: 16px; }
-.fb.tool { min-width: 0; }
+section {
+  padding: 14px 12px 12px 12px;
+  margin: 16px 0;
+}
+section .title { padding: 4px 0 6px 0; }
 
-/* крестик wifi-строки: компактный круглый контур,
-   по вертикали выровнен с центром своего input (строка flex-end:
-   input ~38px, крестик 28px => отступ снизу (38-28)/2 = 5px) */
+/* алиса: единый хвост секции — 8px до линии, 8px после линии до кнопок */
+section .hr:has(+ .flex-row.last) { margin-top: 8px; }
+section .hr + .flex-row.last { margin-top: 8px; }
+
+.row-title { padding: 4px 0 6px 0; }
+
+input[type=text], input[type=password], input[type=number],
+input[type=time], input[type=datetime-local] {
+  font-size: 15px;
+  padding: 4px 8px;
+}
+
+.flex-row { padding: 0 0 var(--gap-block) 0; }
+.flex-row.credential { margin: 0 0 4px 0; }
+.flex-row.last { padding: 6px 0 0 0; }
+.inputwrap { padding: 0; }
+
+/* крестик wifi-строки: круглый контур 28px, выровнен с полем */
 .delwifi.fb.tool {
   box-sizing: border-box;
   width: var(--ctl-touch);
   height: var(--ctl-touch);
   min-width: 0;
   padding: 0;
-  margin: 0 0 5px 0;
+  margin: 0;
   border-radius: var(--ctl-radius);
   display: inline-flex;
   align-items: center;
@@ -113,44 +129,16 @@ section { padding: var(--pad-block); }
   border: var(--border-width-btn) solid var(--c-gold);
 }
 
-/* --- D1: правка Wi-Fi — дырка под заголовком, компактные инпуты --- */
-section { padding: var(--pad-block) 12px 12px 12px; margin: var(--gap-block) 0; }
-section .title { padding: 4px 0 6px 0; }
-input[type=text], input[type=password], input[type=number], input[type=time], input[type=datetime-local] {
-  font-size: 15px; padding: 4px 8px;
-}
-.delwifi.fb.tool { margin: 0; }
+/* роль wifi-строки */
+.wif-role { cursor: pointer; font-size: 14px; color: #666; margin: 0 4px 5px 4px; }
+.wif-role.rpt { color: var(--accent-dark); }
 
-/* --- D1: компактные строки Wi-Fi, зазор между блоками --- */
-.inputwrap { padding: 0; }
-.flex-row.credential { margin: 0 0 4px 0; }
-section { margin: 16px 0; }
-
-/* --- D1: первый элемент не прижат к верхней кромке блока --- */
-section { padding: 14px 12px 12px 12px; }
-
-/* --- D1: Wi-Fi — линия и кнопки компактно --- */
-.group_wifi .hr { margin: 10px 0 0 0; }
-.group_wifi .flex-row.last { margin-top: 8px; }
-
-/* --- D1: ряд кнопок — убрать стоковый padding 20px --- */
-.flex-row.last { padding: 6px 0 0 0; }
-
-/* --- D1: гасим пока weather и будильник (без скриптов) --- */
+/* гасим пока weather и будильник (без скриптов) */
 .navitem.group_weather { display: none; }
 #group_weather { display: none; }
 .alarm { display: none; }
-/*
-.flex-row:has(#weekday-sun) { display: none; }
-.flex-row:has(input[data-command="timesleep"]) { display: none; }
-*/
 
-/* --- D1: подзаголовки блоков — компактно --- */
-.row-title { padding: 4px 0 6px 0; }
 
-/* --- D1: роль wifi-строки --- */
-.wif-role { cursor: pointer; font-size: 14px; color: #666; margin: 0 4px 5px 4px; }
-.wif-role.rpt { color: var(--accent-dark); }
 
 /* алиса: тулбар wifi — скан+список слева, add entry справа, выравнивание по центру */
 #wifitoolbar{

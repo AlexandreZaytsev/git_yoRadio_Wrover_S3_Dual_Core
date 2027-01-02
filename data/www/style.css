@@ -70,9 +70,6 @@ input[type=range] {
 #nameset { text-transform: uppercase; font-weight: bold; font-size: 22px; min-height: 26px; color: var(--accent-color); margin: 20px 0 8px 0; text-align: center; user-select: text; }
 #meta { text-transform: uppercase; font-size: 16px; min-height: 19px; margin-bottom: 14px; text-align: center; color: var(--main-hl-color); user-select: text;}
 
-/*
-#playernav { display: flex; justify-content: center; gap: 30px; width: 75%; margin: 0 auto; }
-*/
 /* алиса: ряд навигации — 6 кнопок на всю ширину, без сжатия в бублики */
 #playernav {
   display: flex;
@@ -96,7 +93,9 @@ input[type=range] {
 #playerwrap.playing #modeplaying { display: inline-block; }
 #playerwrap.playing #modestopped { display: none; }
 #playerwrap.playing #bitinfo { opacity: 1; }
-.formbuttons { display: flex; justify-content: space-around; max-width: 100%; width: 100%; margin: 0 auto; margin-top: 20px; }
+
+.formbuttons { display: flex; justify-content: space-around; max-width: 100%; width: 100%; margin: 0 auto; margin-top: 20px; flex-wrap: wrap; }
+
 .fb { padding: 8px 22px; font-size: 18px; border: var(--accent-color) 2px solid; font-weight: normal; border-radius: 20px; cursor: pointer;
       text-align: center; min-width: 120px; margin-left: 20px; text-transform: uppercase; color: var(--accent-color); background: var(--odd-bg-color); }
 .fb:hover, .fb.hl { background: var(--accent-dark); color: var(--accent-text-color); text-decoration: none; }
@@ -166,7 +165,21 @@ section .title span { padding: 4px 8px; background: var(--main-bg-color); font-w
 .row-title span { color: var(--main-text-color); font-weight: bold; font-size: 18px; text-transform: uppercase; }
 .flex-row { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 0 10px 0; box-sizing: border-box; }
 .flex-row.center { justify-content: center; }
+
+/*.flex-row.last { justify-content: space-evenly; padding: 20px 20px 0 20px; flex-wrap: wrap;}*/
+
 .flex-row.last { justify-content: space-evenly; padding: 20px 20px 0 20px; }
+
+/* главные кнопки секций: единый компактный вид, как в wifi */
+.flex-row.last .fb,
+.flex-row.center .fb {
+  min-width: 0;
+  margin-left: 10px;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+
+
 section .reset { position: absolute; cursor: pointer; background-color: var(--main-bg-color); border: var(--section-border) 2px solid; border-radius: 50%;
   width: 28px; height: 28px; right: 14px; top: -16px; }
 section .reset:hover { background-color: var(--section-border); }
@@ -248,13 +261,13 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
    ============================================================ */
 
 /* --- единая ширина рядов: 440 = 400 контента + вынос в паддинг --- */
-#logow, #volslider, #sdslider, #playlist, #midrow {
+#logow, #playlist, #midrow {
   width: 440px;
   margin-left: -20px;
   margin-right: -20px;
 }
 @media screen and (max-width: 480px) {
-  #logow, #volslider, #sdslider, #playlist, #midrow {
+  #logow, #playlist, #midrow {
     width: 100%;
     margin-left: 0;
     margin-right: 0;
@@ -356,8 +369,6 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
   #logow, #midrow { grid-template-columns: 48px 1fr 48px; }
 }
 
-/* алиса: бейдж роли BT-цели — in/out виден текстом */
-.btag { font-size: 12px; text-transform: none; color: var(--main-hl-color); border: 1px solid var(--main-hl-color); border-radius: 10px; padding: 0 10px; line-height: 22px; align-self: center; white-space: nowrap; }
 
 /* алиса: фильтр tune — активная кнопка горит, вторая приглушена */
 #btfout, #btfin { opacity: .45; }
@@ -368,10 +379,122 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
 .navitem.active { opacity: 1; }
 
 /* алиса: таб вход/выход в tune */
-.navdir { display: flex; justify-content: center; gap: 14px; margin: 6px 0; }
-.navdiritem { cursor: pointer; opacity: .5; padding: 2px 14px; }
-.navdiritem.active { opacity: 1; }
+/* алиса: таб вход/выход в tune — во всю ширину, активная залита */
+/* алиса: tune — таб вход/выход: сегментный контрол */
+/* алиса: tune — таб вход/выход: текстовые табы, активный — жирный с подчёркиванием */
+/* алиса: tune — таб вход/выход в стиле групповых заголовков (source/sink) */
+/*
+.navdir {
+  display: flex;
+  width: 100%;
+  margin: 0 0 14px 0;
+  border-bottom: var(--c-border) 1px solid;
+}
+.navdiritem {
+  flex: 1;
+  text-align: center;
+  padding: 4px 0;
+  cursor: pointer;
+  text-transform: uppercase;
+  /font-weight: bold;/
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: #aaa;
+  position: relative;
+}
+.navdiritem + .navdiritem { border-left: 1px solid var(--section-border); }
+.navdiritem.active {
+  color: var(--c-gold-dark);
+}
+.navdiritem.active::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: var(--c-gold);
+}
+*/
+/* ===== Табы source/sink — вариант 4: контур строки + тёплая подложка ===== */
+.navdir {
+  display: flex;
+  width: 100%;
+  margin: 0 0 24px;
+  border: 1px solid var(--section-border);
+  border-radius: 2px;
+  overflow: hidden;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--main-bg-color);
+}
 
-/* алиса: ▶ у BT-целей в tune — активная и приглушённая */
-.btplay { cursor: pointer; color: var(--main-hl-color); padding: 0 6px; }
-.btplay.off { opacity: .35; cursor: default; }
+.navdiritem {
+  flex: 1;
+  text-align: center;
+  padding: 8px 0 7px;
+  font-size: 15px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #aaa;
+  cursor: pointer;
+  transition: color .2s ease, background-color .2s ease;
+}
+
+.navdiritem + .navdiritem {
+  border-left: 1px solid var(--section-border);
+}
+
+.navdiritem:hover {
+  color: var(--c-text);
+}
+
+.navdiritem.active {
+  color: var(--c-gold-dark);
+  font-weight: 600;
+  background: rgba(200,181,96,.08);
+}
+
+/* якоря → табы: сжать; табы → секция: 24px + 4px сверху section */
+#content.tune .navigation { margin: 0 20px 2px 0; }
+#content.tune #settingscontent { padding-top: 2px; }
+#content.tune section { margin: 4px 0 20px 0; }
+
+/* ============================================================
+   алиса: tune — единый блок (стрелка, заморозка, подсветка).
+   Все прежние разрозненные фрагменты удалены.
+   ============================================================ */
+
+/* заморозка: крестики и роли вырезает script.js — здесь только ввод */
+.frozen input { pointer-events: none; }
+.frozen .credential { align-items: center; }
+
+/* стрелка выбора выходной цели: золотая, по оси полей ввода */
+.btplay {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 6px;
+  margin-left: -4px;
+  color: var(--accent-dark);
+  cursor: pointer;
+}
+.btplay svg { display: block; }
+
+/* состояния: неактивная приглушена, у выбранной цели — белая */
+#btsavedlistout .credential .btplay,
+#btsavedlistin  .credential .btplay { opacity: .45; }
+#btsavedlistout .credential.current .btplay,
+#btsavedlistin  .credential.current .btplay {
+  opacity: 1;
+  color: #ffffff;
+}
+#btsavedlistout .credential .btplay:hover,
+#btsavedlistin  .credential .btplay:hover { opacity: 1; }
+
+/* подсветка выбранного ряда: золотая рамка ряда и полей */
+#btsavedlistout .credential.current,
+#btsavedlistin .credential.current { border-color: var(--accent-dark); }
+#btsavedlistout .credential.current .textinput,
+#btsavedlistin .credential.current .textinput { border-color: var(--accent-dark); }
