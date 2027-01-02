@@ -17,8 +17,32 @@
 
 ```powershell
 cd D:\myProjects\Progect_esp32\WiFiRadio\youradio\git_yoRadio_Dual_Core
-pio run -t upload        # собрать + прошить S3 (env master_i2s_s3, COM3)
+pio run -t upload        # собрать + прошить S3 (env master_i2s_s3_pcb1 / master_i2s_s3_pcb2, COM3)
 pio device monitor       # лог S3: [RX] [WROVER] [BT] — COM3
+```
+
+## 1а. Развилка платы PCB v1/v2 (с 25.12.2026)
+
+Железо идёт двумя ревизиями платы, прошивки собираются только через
+соответствующий env — пины и тип дисплея вшиты в сборку, правкой кода
+не переключаются:
+
+- **PCB v1** — дисплей ILI9341. Железо в пути, прошивка не обкатана.
+- **PCB v2** — дисплей ST7735. Отлаженная конфигурация, основной вариант.
+
+| Плата | env основной прошивки (S3) | env Wrover |
+|---|---|---|
+| PCB v1 | `master_i2s_s3_pcb1` | `wrover_dual_pcb1` |
+| PCB v2 | `master_i2s_s3_pcb2` | `wrover_dual_pcb2` |
+
+Вилки пинов: `#if defined(PCB_V1)` / `#if defined(PCB_V2)` в
+`config/options_master_s3.h` (дисплей, I2S, SDIO, кнопки) и
+`config/options_slave_wrover.h` (I2S-слейв).
+
+Откат к состоянию до развилки — тег `pcb_v2_baseline`:
+
+```powershell
+git checkout pcb_v2_baseline -- config/
 ```
 
 ## 2. Wrover-прошивка — БОЕВАЯ (`wrover-firmware/`, этап 9)
