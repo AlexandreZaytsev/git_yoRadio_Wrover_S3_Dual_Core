@@ -42,4 +42,4 @@
 # local secrets: wifi (SSID/password) and BT MAC addresses
 data/wifi.csv
 data/bt.csv
-docs/backup/*.csv
+docs/backup/*.csvdev_backups/
