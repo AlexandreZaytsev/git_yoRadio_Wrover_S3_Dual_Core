@@ -3,10 +3,6 @@
 .plug { padding: 20px 4px; color: var(--main-hl-color); font-size: 16px; }
 </style>
 <h2 class="pagetitle" style="padding: 0">Tune</h2>
-<div class="navdir">
-    <span class="navdiritem" data-dir="in">вход</span>
-    <span class="navdiritem" data-dir="out">выход</span>
-</div>
 <div class="navigation hidden" id="navin">
     <div class="navitem" data-target="group_rd_in">rd</div>
     <div class="navitem" data-target="group_sd_in">sd</div>
@@ -19,6 +15,11 @@
 </div>
 <div id="settingswrap">
     <div id="settingscontent">
+
+<div class="navdir">
+    <span class="navdiritem" data-dir="in">source</span>
+    <span class="navdiritem" data-dir="out">sink</span>
+</div>
 
         <a name="rd_in"></a>
         <section id="group_rd_in">
@@ -81,7 +82,8 @@
         <section id="group_wifi_out">
             <div class="title"><span>wifi out</span></div>
             <div id="wifirptlist"></div>
-            <div class="plug">Ретрансляторы берутся из wifi.csv (строки с ролью rpt). Подключение по ▶ включится после И14 в прошивке.</div>
+            <!--div class="plug">Ретрансляторы берутся из wifi.csv (строки с ролью rpt). Подключение по ▶ включится после И14 в прошивке.</div-->
+            <span id="wifioutStatus" style="font-size: 13px; text-transform: none;"></span>
         </section>
 
     </div>

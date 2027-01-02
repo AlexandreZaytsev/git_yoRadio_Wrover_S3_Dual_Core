@@ -4,7 +4,10 @@ var bigplaylist = false;
 const query = window.location.search;
 const params = new URLSearchParams(query);
 const yoTitle = 'ёRadio';
-var autoPleditor = params.has('pleditor');
+
+//var autoPleditor = params.has('pleditor');
+var autoPleditor = params.has('pleditor') || window.location.hash.indexOf('pleditor') >= 0;
+
 
 let audiopreview=null;
 if(params.size>0){
@@ -484,11 +487,25 @@ function doPlUpload(finput) {
 /***--- eof playlist ---***/
 function toggleTarget(el, id){
   const target = getId(id);
+/*
   if(id=='pleditorwrap'){
     audiopreview.pause();
     audiopreview.src='';
     getId('previewinfo').innerHTML='';
   }
+*/
+  if(id=='pleditorwrap'){
+    audiopreview.pause();
+    audiopreview.src='';
+    getId('previewinfo').innerHTML='';
+    const back = localStorage.getItem('pleditorReturn');
+    if(back && target && !target.classList.contains('hidden')){
+      localStorage.removeItem('pleditorReturn');
+      window.location.href = `http://${hostname}/routes.html${back}`;
+    }
+  }
+
+
   if(target){
 /*
     if(id=='pleditorwrap' && modesd) {
@@ -883,6 +900,18 @@ function btRowHTML(mac, name, label, role, active){
   </div>`;
 }
 
+// алиса: tune — ряд настроек, замороженный: только просмотр
+// алиса: tune — ряд настроек, замороженный. Крестик и точка роли удаляются
+// прямо из разметки, ввод блокируется readonly — не зависит от style.css
+function frozenRow(html){
+  return html.replace('flex-row credential', 'flex-row credential frozen')
+             .replace(/<span class="bt-role[^>]*>.*?<\/span>/, '')
+             .replace(/<span class="wif-role[^>]*>.*?<\/span>/, '')
+             .replace(/<span class="delwifi[^>]*>.*?<\/span>/, '')
+             .replace(/ onfocus="[^"]*"/g, '')
+             .replace(/<input /g, '<input readonly tabindex="-1" ');
+}
+
 
 function wireBtRows(){
   document.querySelectorAll('#btsavedlist .delwifi').forEach(function(el){
@@ -935,11 +964,14 @@ function btListDone(){
     let hOut = '', hIn = '';
     btSaved.forEach(function(t){
       const r = t.role || '';
-//      const row = `<div class="flex-row credential${t.active?' current'}" data-mac="${quoteattr(t.mac||'')}" data-name="${quoteattr(t.name||'')}">
-      const row = `<div class="flex-row credential${t.active?' current':''}" data-mac="${quoteattr(t.mac||'')}" data-name="${quoteattr(t.name||'')}">
-      <span class="btname" style="text-transform: none;">${quoteattr(t.name || t.mac || '')}</span>
-        <span class="btplay${r==='in'?' off':''}" title="${r==='in'?'подключение выполняется с устройства-источника':'сделать выходом по умолчанию'}">&#9654;</span>
-      </div>`;
+      let row = frozenRow(btRowHTML(t.mac || '', t.name || '', t.label || '', r, !!t.active));
+      if(r !== 'in'){
+//        row = row.replace(/<\/div>\s*$/, '<span class="btplay" title="сделать выходом по умолчанию">&#9654;</span></div>');
+//        row = row.replace(/<\/div>\s*$/, '<span class="btplay" style="align-self:center;font-size:22px;padding:8px 10px;" title="сделать выходом по умолчанию">&#9654;</span></div>');
+//       row = row.replace(/<\/div>\s*$/, '<span class="btplay" style="align-self:flex-end;font-size:22px;line-height:22px;padding:0 10px 4px 10px;" title="сделать выходом по умолчанию">&#9654;</span></div>');
+        row = row.replace(/<\/div>\s*$/, '<span class="btplay" title="сделать выходом по умолчанию"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 2.2v11.6L13.6 8z" fill="currentColor"/></svg></span></div>');
+
+    }
       if(r === 'in'){ if(inEl) hIn += row; } else { if(outEl) hOut += row; }
     });
     btSaved = [];
@@ -948,6 +980,7 @@ function btListDone(){
     wireBtPlay();
     return;
   }
+
   const list = getId('btsavedlist');
   if(!list) return;
   let html = '';
@@ -956,8 +989,6 @@ function btListDone(){
   list.innerHTML = html;
   wireBtRows();
 }
-
-
 
 function btAddRow(){
   const list = getId('btsavedlist');
@@ -1105,51 +1136,76 @@ function btScanStatus(text){
 }
 
 // CONN=1/0 от Wrover: статус «подключаю: …» -> «играет: …» / «не подключился»
+
+
+// алиса: tune — тап по ▶ выбирает рабочую выходную цель; у входных и wifi ▶ приглушена
+function wireBtPlay(){
+  document.querySelectorAll('#btsavedlistout .btplay').forEach(function(el){
+    el.onclick = function(){
+      const row = el.closest('.credential');
+      const mac = row.querySelector('.btmac').value.trim();
+      if(!mac) return;
+      const nm = row.querySelector('.btname').value;
+      document.querySelectorAll('#btsavedlistout .credential').forEach(function(r){ r.classList.remove('current'); });
+      row.classList.add('current');
+      websocket.send(`btconn=${mac}|${nm}||`);
+      btScanStatus('подключаю: ' + (nm || mac));
+    };
+  });
+}
+
 function btConnState(ok){
   const row = document.querySelector('#btsavedlistout .credential.current');
   if(!row) return;
-  const nm = row.dataset.name || '';
-  const mac = row.dataset.mac || '';
+  const nmEl = row.querySelector('.btname');
+  const macEl = row.querySelector('.btmac');
+  const nm = nmEl ? nmEl.value : '';
+  const mac = macEl ? macEl.value : '';
   btScanStatus(ok ? ('играет: ' + (nm || mac))
                   : ('не подключился: ' + (nm || mac) + ' — проверь колонку'));
 }
 
 
-// алиса: tune — тап по ▶ выбирает рабочую выходную цель; у входных и wifi ▶ приглушена
-function wireBtPlay(){
-  document.querySelectorAll('#btsavedlistout .btplay, #btsavedlistin .btplay').forEach(function(el){
-    el.onclick = function(){
-      if(el.classList.contains('off')) return;
-      const row = el.closest('.credential');
-      const nm = row.dataset.name || '';
-      document.querySelectorAll('#btsavedlistout .credential').forEach(function(r){ r.classList.remove('current'); });
-      row.classList.add('current');
-      websocket.send(`btconn=${row.dataset.mac}|${nm}||`);
-      btScanStatus('подключаю: ' + (nm || row.dataset.mac));
-    };
-  });
-}
-
-// алиса: wifi out — только ретрансляторы из wifi.csv, ▶ деактивирована до И14
+// алиса: wifi out — ретрансляторы из wifi.csv, ▶ выбирает рабочий повторитель
 function handleWiFiDataRoutes(fileData){
   const list = getId('wifirptlist');
   if(!list) return;
-  let html = '';
+  let html = '', idx = 0;
   if(fileData){
     fileData.split('\n').forEach(function(line){
       const p = line.split('\t');
       if(p.length >= 2 && p[0].trim() !== '' && (p[3]||'').trim() === 'rpt'){
-        const lbl = p[2].trim() || p[0].trim();
-        html += `<div class="flex-row credential">
-          <span class="btname" style="text-transform: none;">${quoteattr(lbl)}</span>
-          <span class="btplay off" title="подключение включится после И14 в прошивке">&#9654;</span>
-        </div>`;
+        let row = frozenRow(wifiRowHTML(idx++, p[0].trim(), p[1].trim(), (p[2]||'').trim(), 'rpt'));
+        row = row.replace(/<\/div>\s*$/, '<span class="btplay" title="сделать выходом по умолчанию"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 2.2v11.6L13.6 8z" fill="currentColor"/></svg></span></div>');
+        html += row;
       }
     });
   }
   list.innerHTML = html || '<div class="plug">ретрансляторов в wifi.csv нет — роль rpt ставится в настройках wifi</div>';
+  wireWifiPlay();
 }
 
+
+// алиса: тап по ▶ в wifi out — выбирает повторитель и просит прошивку переключиться
+function wireWifiPlay(){
+  document.querySelectorAll('#wifirptlist .btplay').forEach(function(el){
+    el.onclick = function(){
+      const row = el.closest('.credential');
+      const ssid = row.querySelector('input[name="ssid"]').value.trim();
+      if(!ssid) return;
+      const lb = row.querySelector('input[id^="label"]').value.trim();
+      document.querySelectorAll('#wifirptlist .credential').forEach(function(r){ r.classList.remove('current'); });
+      row.classList.add('current');
+      websocket.send(`wifiout=${ssid}|${lb}||`);
+      wifiOutStatus('подключаю: ' + (lb || ssid));
+    };
+  });
+}
+
+function wifiOutStatus(text){
+  const st = getId('wifioutStatus');
+  if(st) st.textContent = text;
+}
 
 
 
@@ -1175,6 +1231,7 @@ function routeUpdate(rt){
   routeState.sink   = rt.sink;
   bgRender();
 
+  /*
     if(window.location.pathname === '/routes.html' && getId('navin')){
     const navin = getId('navin');
     const visIn = !navin.classList.contains('hidden');
@@ -1183,7 +1240,10 @@ function routeUpdate(rt){
       n.classList.toggle('active', n.dataset.target === secId);
     });
   }
+*/
 
+const SRC_SEC = ['group_rd_in','group_sd_in','group_bt_in'];
+const SNK_SEC = ['group_local_out','group_bt_out','group_wifi_out'];
 
   // двухшаговый BT -> BT_OUT: источник уже увели с BT — доотправляем потребителя
   if(qSinkWant >= 0 && routeState.source !== 2){
@@ -1279,6 +1339,8 @@ function applyAnchor(secId){
     if(navout) navout.classList.toggle('hidden', dir !== 'out');
     document.querySelectorAll('.navdiritem').forEach(function(t){ t.classList.toggle('active', t.dataset.dir === dir); });
   }
+    // алиса: hash в адресной строке всегда соответствует текущему разделу
+  history.replaceState(null, '', '#' + secId.replace('group_',''));
   window.scrollTo({ top: 0 });
 }
 
@@ -1453,7 +1515,10 @@ function continueLoading(mode){
 if(pathname=='/routes.html'){
   document.title = `${yoTitle} - Tune`;
   fetch(`routesfrm.html?${yoVersion}`).then(response => response.text()).then(rtcontent => {
-    getId('content').classList.add('idx');
+    //getId('content').classList.add('idx');
+    getId('content').classList.add('tune');
+
+
     getId('content').innerHTML = rtcontent;
     fetch('logo.svg').then(response => response.text()).then(svg => {
       getId('logo').innerHTML = svg;
@@ -1464,8 +1529,21 @@ if(pathname=='/routes.html'){
     const h = (window.location.hash || '#local_out').slice(1);
     applyAnchor(ANCHOR_MAP[h] || 'group_local_out');
     const rdb = getId('rded'), sdb = getId('sded');
-    if(rdb) rdb.onclick = function(){ window.location.href = `http://${hostname}/?pleditor=1`; };
-    if(sdb) sdb.onclick = function(){ window.location.href = `http://${hostname}/?pleditor=1`; };
+
+//    if(rdb) rdb.onclick = function(){ window.location.href = `http://${hostname}/?pleditor=1`; };
+//    if(sdb) sdb.onclick = function(){ window.location.href = `http://${hostname}/?pleditor=1`; };
+//    if(rdb) rdb.onclick = function(){ window.location.href = `http://${hostname}/#pleditor=1`; };
+//    if(sdb) sdb.onclick = function(){ window.location.href = `http://${hostname}/#pleditor=1`; };
+    if(rdb) rdb.onclick = function(){
+      localStorage.setItem('pleditorReturn', window.location.hash || '#rd_in');
+      window.location.href = `http://${hostname}/#pleditor=1`;
+    };
+    if(sdb) sdb.onclick = function(){
+      localStorage.setItem('pleditorReturn', window.location.hash || '#sd_in');
+      window.location.href = `http://${hostname}/#pleditor=1`;
+    };
+
+
     btListFetched = false;
     btMaybeFetch();
     getWiFi(`http://${hostname}/data/wifi.csv` + "?" + new Date().getTime());
@@ -1516,6 +1594,11 @@ if(pathname=='/routes.html'){
     if(target.classList.contains("snfknob")) target = target.parentElement;
     if(target.parentElement.classList.contains("play")){ playItem(target.parentElement); return; }
     
+    if(target.classList.contains("navdiritem")){
+      applyAnchor(target.dataset.dir === 'in' ? 'group_rd_in' : 'group_local_out');
+      return;
+    }
+
     //if(target.classList.contains("navitem")) { getId(target.dataset.target).scrollIntoView({ behavior: 'smooth' }); return; }
     if(target.classList.contains("navitem")) {
       if(getId('settingscontent')){ applyAnchor(target.dataset.target); return; }
