@@ -1,19 +1,52 @@
 <div id="logo" class="ls"></div>
 <style>
-.btfilter { font-size: 14px; text-transform: none; color: var(--main-hl-color); }
+.plug { padding: 20px 4px; color: var(--main-hl-color); font-size: 16px; }
 </style>
 <h2 class="pagetitle" style="padding: 0">Tune</h2>
-<div class="navigation">
-    <div class="navitem" data-target="group_eq">eq</div>
-    <div class="navitem" data-target="group_bt">bluetooth</div>
-    <div class="navitem" data-target="group_wifiout">wifi</div>
+<div class="navdir">
+    <span class="navdiritem" data-dir="in">вход</span>
+    <span class="navdiritem" data-dir="out">выход</span>
+</div>
+<div class="navigation hidden" id="navin">
+    <div class="navitem" data-target="group_rd_in">rd</div>
+    <div class="navitem" data-target="group_sd_in">sd</div>
+    <div class="navitem" data-target="group_bt_in">bt</div>
+</div>
+<div class="navigation" id="navout">
+    <div class="navitem" data-target="group_local_out">local</div>
+    <div class="navitem" data-target="group_bt_out">bt</div>
+    <div class="navitem" data-target="group_wifi_out">wifi</div>
 </div>
 <div id="settingswrap">
     <div id="settingscontent">
 
-        <a name="eq"></a>
-        <section id="group_eq">
-            <div class="title"><span>equalizer</span></div>
+        <a name="rd_in"></a>
+        <section id="group_rd_in">
+            <div class="title"><span>rd in</span></div>
+            <div class="plug">Список радио-плейлиста переедет сюда из модалки (итерация 2).</div>
+            <div class="flex-row">
+                <span class="fb tool local" id="rded">редактор плейлиста</span>
+            </div>
+        </section>
+
+        <a name="sd_in"></a>
+        <section id="group_sd_in">
+            <div class="title"><span>sd in</span></div>
+            <div class="plug">Список SD-плейлиста переедет сюда из модалки (итерация 2).</div>
+            <div class="flex-row">
+                <span class="fb tool local" id="sded">редактор плейлиста</span>
+            </div>
+        </section>
+
+        <a name="bt_in"></a>
+        <section id="group_bt_in">
+            <div class="title"><span>bluetooth in</span></div>
+            <div id="btsavedlistin"></div>
+        </section>
+
+        <a name="local_out"></a>
+        <section id="group_local_out">
+            <div class="title"><span>local out</span></div>
             <div class="flex-row">
                 <div class="inputwrap">
                     <span class="inputtitle">bass</span>
@@ -37,38 +70,18 @@
             </div>
         </section>
 
-        <a name="bt"></a>
-        <section id="group_bt">
-            <div class="title"><span>bluetooth</span></div>
-            <div class="flex-row">
-                <span class="btfilter" id="btfilter"></span>
-            </div>
-            <div class="flex-row">
-                <span class="fb tool local" id="btfout">out (потребители)</span>
-                <span class="fb tool local" id="btfin">in (приёмники)</span>
-            </div>
-            <div id="btsavedlist"></div>
-            <div id="bttoolbar">
-                <div class="btleft">
-                    <span class="fb tool" id="btscanBtn">scan</span>
-                    <span id="btscanStatus"></span>
-                </div>
-                <span class="fb tool" id="btadd">+ add target</span>
-            </div>
-            <ul id="btscanlist"></ul>
-            <div class="hr">&nbsp;</div>
-            <div class="flex-row last">
-                <input id="btfile-upload" type="file" accept=".txt, .csv" hidden />
-                <div class="fb local" data-command="btexport">Export</div>
-                <div class="fb local" data-command="btimport">Import</div>
-                <div class="fb hl local" id="btsavelist">Save</div>
-            </div>
+        <a name="bt_out"></a>
+        <section id="group_bt_out">
+            <div class="title"><span>bluetooth out</span></div>
+            <div id="btsavedlistout"></div>
+            <span id="btscanStatus" style="font-size: 13px; text-transform: none;"></span>
         </section>
 
-        <a name="wifi"></a>
-        <section id="group_wifiout">
+        <a name="wifi_out"></a>
+        <section id="group_wifi_out">
             <div class="title"><span>wifi out</span></div>
-            <div class="plug" style="padding: 20px 4px; color: var(--main-hl-color); font-size: 16px;">Задел под И14 (WiFi-ретрансляция). Раздел появится после проверки реализуемости в коде прошивки.</div>
+            <div id="wifirptlist"></div>
+            <div class="plug">Ретрансляторы берутся из wifi.csv (строки с ролью rpt). Подключение по ▶ включится после И14 в прошивке.</div>
         </section>
 
     </div>

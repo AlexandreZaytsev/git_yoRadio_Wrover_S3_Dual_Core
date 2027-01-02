@@ -366,3 +366,12 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
 /* алиса: активный якорь в строке навигации */
 .navitem { opacity: .55; }
 .navitem.active { opacity: 1; }
+
+/* алиса: таб вход/выход в tune */
+.navdir { display: flex; justify-content: center; gap: 14px; margin: 6px 0; }
+.navdiritem { cursor: pointer; opacity: .5; padding: 2px 14px; }
+.navdiritem.active { opacity: 1; }
+
+/* алиса: ▶ у BT-целей в tune — активная и приглушённая */
+.btplay { cursor: pointer; color: var(--main-hl-color); padding: 0 6px; }
+.btplay.off { opacity: .35; cursor: default; }

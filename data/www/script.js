@@ -4,7 +4,7 @@ var bigplaylist = false;
 const query = window.location.search;
 const params = new URLSearchParams(query);
 const yoTitle = 'ёRadio';
-
+var autoPleditor = params.has('pleditor');
 
 let audiopreview=null;
 if(params.size>0){
@@ -17,7 +17,7 @@ var loaded = false;
 var currentItem = 0;
 var playlistmod = new Date().getTime();
 
-var tuneRole = '';   // алиса: фильтр BT-целей на странице маршрутов ('' = out, 'in' = входные)
+//var tuneRole = '';   // алиса: фильтр BT-целей на странице маршрутов ('' = out, 'in' = входные)
 
 window.addEventListener('load', onLoad);
 
@@ -393,6 +393,8 @@ function handlePlaylistData(fileData) {
   if(snufBtn) snufBtn.classList.toggle('hidden', !modesd);
 
   bigplaylist = false;
+  if(autoPleditor){ autoPleditor = false; toggleTarget(0, 'pleditorwrap'); }
+
 }
 function generatePlaylist(path){
   if(!getId('playlist')) return;      // алиса: на этой странице плейлиста нет
@@ -690,6 +692,9 @@ function wireWifiRows(){
 
 //алиса: рендер списка — только заполненные строки из wifi.csv
 function handleWiFiData(fileData) {
+ if(getId('wifirptlist')){ handleWiFiDataRoutes(fileData); return; }
+
+
   const list = getId("wifilist");
   if(!list) return;
   list.innerHTML = "";
@@ -924,20 +929,34 @@ function wireBtTune(){
 function btItemAdd(item){ btSaved.push(item); }
 
 function btListDone(){
+  if(window.location.pathname === '/routes.html'){
+    const outEl = getId('btsavedlistout');
+    const inEl = getId('btsavedlistin');
+    let hOut = '', hIn = '';
+    btSaved.forEach(function(t){
+      const r = t.role || '';
+//      const row = `<div class="flex-row credential${t.active?' current'}" data-mac="${quoteattr(t.mac||'')}" data-name="${quoteattr(t.name||'')}">
+      const row = `<div class="flex-row credential${t.active?' current':''}" data-mac="${quoteattr(t.mac||'')}" data-name="${quoteattr(t.name||'')}">
+      <span class="btname" style="text-transform: none;">${quoteattr(t.name || t.mac || '')}</span>
+        <span class="btplay${r==='in'?' off':''}" title="${r==='in'?'подключение выполняется с устройства-источника':'сделать выходом по умолчанию'}">&#9654;</span>
+      </div>`;
+      if(r === 'in'){ if(inEl) hIn += row; } else { if(outEl) hOut += row; }
+    });
+    btSaved = [];
+    if(outEl) outEl.innerHTML = hOut || '<div class="plug">выходных целей нет</div>';
+    if(inEl) inEl.innerHTML = hIn || '<div class="plug">входных целей нет</div>';
+    wireBtPlay();
+    return;
+  }
   const list = getId('btsavedlist');
   if(!list) return;
-  const onRoutes = window.location.pathname === '/routes.html';
   let html = '';
-  btSaved.forEach(function(t){
-    const r = t.role || '';
-    if(onRoutes && tuneRole === 'in' && r !== 'in') return;   // показываем только приёмники
-    if(onRoutes && tuneRole === ''  && r === 'in') return;    // только потребители
-    html += btRowHTML(t.mac || '', t.name || '', t.label || '', r, !!t.active);
-  });
+  btSaved.forEach(function(t){ html += btRowHTML(t.mac || '', t.name || '', t.label || '', t.role || '', !!t.active); });
   btSaved = [];
   list.innerHTML = html;
   wireBtRows();
 }
+
 
 
 function btAddRow(){
@@ -1087,13 +1106,51 @@ function btScanStatus(text){
 
 // CONN=1/0 от Wrover: статус «подключаю: …» -> «играет: …» / «не подключился»
 function btConnState(ok){
-  const row = document.querySelector('#btsavedlist .credential.current');
+  const row = document.querySelector('#btsavedlistout .credential.current');
   if(!row) return;
-  const nm  = row.querySelector('.btname').value.trim();
-  const mac = row.querySelector('.btmac').value.trim();
+  const nm = row.dataset.name || '';
+  const mac = row.dataset.mac || '';
   btScanStatus(ok ? ('играет: ' + (nm || mac))
                   : ('не подключился: ' + (nm || mac) + ' — проверь колонку'));
 }
+
+
+// алиса: tune — тап по ▶ выбирает рабочую выходную цель; у входных и wifi ▶ приглушена
+function wireBtPlay(){
+  document.querySelectorAll('#btsavedlistout .btplay, #btsavedlistin .btplay').forEach(function(el){
+    el.onclick = function(){
+      if(el.classList.contains('off')) return;
+      const row = el.closest('.credential');
+      const nm = row.dataset.name || '';
+      document.querySelectorAll('#btsavedlistout .credential').forEach(function(r){ r.classList.remove('current'); });
+      row.classList.add('current');
+      websocket.send(`btconn=${row.dataset.mac}|${nm}||`);
+      btScanStatus('подключаю: ' + (nm || row.dataset.mac));
+    };
+  });
+}
+
+// алиса: wifi out — только ретрансляторы из wifi.csv, ▶ деактивирована до И14
+function handleWiFiDataRoutes(fileData){
+  const list = getId('wifirptlist');
+  if(!list) return;
+  let html = '';
+  if(fileData){
+    fileData.split('\n').forEach(function(line){
+      const p = line.split('\t');
+      if(p.length >= 2 && p[0].trim() !== '' && (p[3]||'').trim() === 'rpt'){
+        const lbl = p[2].trim() || p[0].trim();
+        html += `<div class="flex-row credential">
+          <span class="btname" style="text-transform: none;">${quoteattr(lbl)}</span>
+          <span class="btplay off" title="подключение включится после И14 в прошивке">&#9654;</span>
+        </div>`;
+      }
+    });
+  }
+  list.innerHTML = html || '<div class="plug">ретрансляторов в wifi.csv нет — роль rpt ставится в настройках wifi</div>';
+}
+
+
 
 
 
@@ -1106,11 +1163,26 @@ function btConnState(ok){
 var routeState = { source: -1, sink: -1 };
 var qSinkWant  = -1;              // отложенный setsink=1: BT -> BT_OUT невозможно напрямую
 
+// алиса: hash страницы tune -> id секции; тройки вход/выход
+const ANCHOR_MAP = { rd_in:'group_rd_in', sd_in:'group_sd_in', bt_in:'group_bt_in',
+                     local_out:'group_local_out', bt_out:'group_bt_out', wifi_out:'group_wifi_out' };
+const SRC_SEC = ['group_rd_in','group_sd_in','group_bt_in'];
+const SNK_SEC = ['group_local_out','group_bt_out','group_wifi_out'];
+
 function routeUpdate(rt){
   if(!rt) return;
   routeState.source = rt.source;
   routeState.sink   = rt.sink;
   bgRender();
+
+    if(window.location.pathname === '/routes.html' && getId('navin')){
+    const navin = getId('navin');
+    const visIn = !navin.classList.contains('hidden');
+    const secId = visIn ? SRC_SEC[routeState.source] : SNK_SEC[routeState.sink];
+    document.querySelectorAll(`#${visIn ? 'navin' : 'navout'} .navitem`).forEach(function(n){
+      n.classList.toggle('active', n.dataset.target === secId);
+    });
+  }
 
 
   // двухшаговый BT -> BT_OUT: источник уже увели с BT — доотправляем потребителя
@@ -1141,15 +1213,17 @@ function quickOut(){
 }
 
 // алиса (И12): тап по бейджу источника — навигация, не переключение
+
 function badgeTapSource(){
-  if(routeState.source === 2){ window.location.href = `http://${hostname}/routes.html?role=in#bt`; return; } // BT-in
-  toggleTarget(0, 'pleditorwrap');          // RD/SD -> pleditor (без изменений)
+  if(routeState.source === 2){ window.location.href = `http://${hostname}/routes.html#bt_in`; return; }
+  if(routeState.source === 1){ window.location.href = `http://${hostname}/routes.html#sd_in`; return; }
+  window.location.href = `http://${hostname}/routes.html#rd_in`;
 }
 function badgeTapSink(){
-  if(routeState.sink === 1){ window.location.href = `http://${hostname}/routes.html#bt`; return; } // BT_OUT
-  window.location.href = `http://${hostname}/routes.html#eq`;                                     // LOCAL
+  if(routeState.sink === 1){ window.location.href = `http://${hostname}/routes.html#bt_out`; return; }
+  if(routeState.sink === 2){ window.location.href = `http://${hostname}/routes.html#wifi_out`; return; }
+  window.location.href = `http://${hostname}/routes.html#local_out`;
 }
-
 
 
 
@@ -1197,8 +1271,17 @@ function applyAnchor(secId){
   const sec = getId(secId);
   if(sec) sec.classList.remove('hidden');
   document.querySelectorAll('.navitem').forEach(function(n){ n.classList.toggle('active', n.dataset.target === secId); });
+  const navin = getId('navin');                       // алиса: на tune группа следует за якорем
+  if(navin){
+    const dir = secId.indexOf('_out') >= 0 ? 'out' : 'in';
+    navin.classList.toggle('hidden', dir === 'out');
+    const navout = getId('navout');
+    if(navout) navout.classList.toggle('hidden', dir !== 'out');
+    document.querySelectorAll('.navdiritem').forEach(function(t){ t.classList.toggle('active', t.dataset.dir === dir); });
+  }
   window.scrollTo({ top: 0 });
 }
+
 function anchorRefresh(){
   const nav = document.querySelector('.navitem.active');
   if(nav) applyAnchor(nav.dataset.target);
@@ -1369,7 +1452,6 @@ function continueLoading(mode){
 
 if(pathname=='/routes.html'){
   document.title = `${yoTitle} - Tune`;
-  tuneRole = (new URLSearchParams(window.location.search).get('role') || '').toLowerCase();
   fetch(`routesfrm.html?${yoVersion}`).then(response => response.text()).then(rtcontent => {
     getId('content').classList.add('idx');
     getId('content').innerHTML = rtcontent;
@@ -1379,10 +1461,14 @@ if(pathname=='/routes.html'){
     });
     setVersionText();
     document.querySelectorAll('input[type="range"]').forEach(sl => { fillSlider(sl); });
-    const h = (window.location.hash || '#bt').slice(1);
-    applyAnchor({ eq: 'group_eq', bt: 'group_bt', wifi: 'group_wifiout' }[h] || 'group_bt');
+    const h = (window.location.hash || '#local_out').slice(1);
+    applyAnchor(ANCHOR_MAP[h] || 'group_local_out');
+    const rdb = getId('rded'), sdb = getId('sded');
+    if(rdb) rdb.onclick = function(){ window.location.href = `http://${hostname}/?pleditor=1`; };
+    if(sdb) sdb.onclick = function(){ window.location.href = `http://${hostname}/?pleditor=1`; };
     btListFetched = false;
     btMaybeFetch();
+    getWiFi(`http://${hostname}/data/wifi.csv` + "?" + new Date().getTime());
     websocket.send('getindex=1');
     websocket.send('setts=OPEN');
     window.addEventListener('pagehide', function(){
@@ -1390,8 +1476,6 @@ if(pathname=='/routes.html'){
     });
   });
 }
-
-
         // алиса (И13): ветка routes.html удалена — BT теперь на странице настроек
 
 
