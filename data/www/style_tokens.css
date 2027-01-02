@@ -280,3 +280,13 @@ section { padding: 14px 12px 12px 12px; }
   color: var(--c-on-gold);
 }
 
+/* алиса: Shuffle теперь чекбокс (.checkbox) — гасим стоковую пилюлю #snuffle,
+   иначе её flex/рамка перекрывают стили чекбокса */
+#snuffle.checkbox {
+  height: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: block;
+}

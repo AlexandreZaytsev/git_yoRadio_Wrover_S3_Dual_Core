@@ -121,6 +121,22 @@ webserver.on("/style.css", HTTP_GET, [](AsyncWebServerRequest *request){
     }
   });
 
+// алиса: /routes.html — страница Tune. Оболочку отдаём здесь, ДО serveStatic:
+// иначе статический раздачик отдаст фрагмент routes.html голым (без стилей и JS).
+webserver.on("/routes.html", HTTP_GET, [](AsyncWebServerRequest *request){
+    if (SPIFFS.exists("/www/index.html")) {
+      AsyncWebServerResponse *response = request->beginResponse(SPIFFS, "/www/index.html", "text/html");
+      response->addHeader("Cache-Control", "no-cache");
+      request->send(response);
+    } else {
+      AsyncWebServerResponse *response = request->beginResponse_P(200, "text/html", index_html);
+      response->addHeader("Cache-Control", "no-cache");
+      request->send(response);
+    }
+});
+
+
+
   webserver.serveStatic("/", SPIFFS, "/www/").setCacheControl("max-age=31536000");
 
   #ifdef CORS_DEBUG
@@ -290,6 +306,7 @@ void NetServer::processQueue(){
           requestOnChange(ROUTE, clientId);
           requestOnChange(SDINIT, clientId);
           requestOnChange(GETPLAYERMODE, clientId); 
+          requestOnChange(MUTE, clientId);    // алиса: состояние мьюта сразу после загрузки страницы
           if (config.getMode()==PM_SDCARD) { requestOnChange(SDPOS, clientId); requestOnChange(SDLEN, clientId); requestOnChange(SDSNUFFLE, clientId); } 
           return; 
           break;
@@ -375,6 +392,8 @@ case SDPOS:         if (player.isRunning()) {
       case BITRATE:       sprintf (wsBuf, "{\"payload\":[{\"id\":\"bitrate\", \"value\": %d}, {\"id\":\"fmt\", \"value\": \"%s\"}]}", config.station.bitrate, getFormat(config.configFmt)); break;
       case MODE:          sprintf (wsBuf, "{\"payload\":[{\"id\":\"playerwrap\", \"value\": \"%s\"}]}", player.status() == PLAYING ? "playing" : "stopped"); telnet.info(); break;
       case ROUTE:         sprintf (wsBuf, "{\"route\":{\"source\":%d,\"sink\":%d}}", (int)audioroute::source(), (int)audioroute::sink()); break;
+      case MUTE:          sprintf (wsBuf, "{\"mute\": %d}", audioroute::muted() ? 1 : 0); break;
+      
       case EQUALIZER:     sprintf (wsBuf, "{\"payload\":[{\"id\":\"bass\", \"value\": %d}, {\"id\": \"middle\", \"value\": %d}, {\"id\": \"trebble\", \"value\": %d}]}", config.store.bass, config.store.middle, config.store.trebble); break;
       case BALANCE:       sprintf (wsBuf, "{\"payload\":[{\"id\": \"balance\", \"value\": %d}]}", config.store.balance); break;
       case SDINIT:        sprintf (wsBuf, "{\"sdinit\": %d}", SDC_CS!=255); break;
@@ -961,6 +980,8 @@ void NetServer::onWsMessage(void *arg, uint8_t *data, size_t len, uint8_t client
 
       if (strcmp(_wscmd, "setsource") == 0) { s_routeSrcPending  = atoi(_wsval); return; }
       if (strcmp(_wscmd, "setsink")   == 0) { s_routeSinkPending = atoi(_wsval); return; }
+//      if (strcmp(_wscmd, "mute") == 0) audioroute::setMuted(atoi(_wsval) == 1);
+      if (strcmp(_wscmd, "mute") == 0) { audioroute::setMuted(atoi(_wsval) == 1); requestOnChange(MUTE, 0); }
 
       //алиса: wifi scan (шаг Б2) — запуск скана эфира; WiFi.scanNetworks(true) — асинхронно,
       // задачи не блокируем, результат забираем в NetServer::loop()
@@ -1282,7 +1303,11 @@ void handleNotFound(AsyncWebServerRequest * request) {
     return;
   }
   if (request->url() == "/variables.js") {
-    sprintf (netserver.nsBuf, "var yoVersion='%s';\nvar formAction='%s';\nvar playMode='%s';\n", YOVERSION, (network.status == CONNECTED && !config.emptyFS)?"webboard":"", (network.status == CONNECTED)?"player":"ap");
+//    sprintf (netserver.nsBuf, "var yoVersion='%s';\nvar formAction='%s';\nvar playMode='%s';\n", YOVERSION, (network.status == CONNECTED && !config.emptyFS)?"webboard":"", (network.status == CONNECTED)?"player":"ap");
+    sprintf (netserver.nsBuf, "var yoVersion='%s';\nvar yoBuild='%s';\nvar formAction='%s';\nvar playMode='%s';\n",
+        YOVERSION, RELEASE_TAG,
+    (network.status == CONNECTED && !config.emptyFS)?"webboard":"",
+    (network.status == CONNECTED)?"player":"ap");
     request->send(200, "text/html", netserver.nsBuf);
     return;
   }
@@ -1295,7 +1320,10 @@ void handleNotFound(AsyncWebServerRequest * request) {
     request->send(response);
     return;
 */
-if (strcmp(request->url().c_str(), "/settings.html") == 0 || strcmp(request->url().c_str(), "/update.html") == 0 || strcmp(request->url().c_str(), "/ir.html") == 0){
+//if (strcmp(request->url().c_str(), "/settings.html") == 0 || strcmp(request->url().c_str(), "/update.html") == 0 || strcmp(request->url().c_str(), "/ir.html") == 0){
+if (strcmp(request->url().c_str(), "/settings.html") == 0 || strcmp(request->url().c_str(), "/update.html") == 0 || strcmp(request->url().c_str(), "/ir.html") == 0 || strcmp(request->url().c_str(), "/routes.html") == 0){
+    //алиса: /routes.html — страница Tune, отдаём ту же оболочку index
+
     if (SPIFFS.exists("/www/index.html")) {
       AsyncWebServerResponse *response = request->beginResponse(SPIFFS, "/www/index.html", "text/html");
       response->addHeader("Cache-Control", "no-cache");

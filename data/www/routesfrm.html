@@ -1,0 +1,77 @@
+<div id="logo" class="ls"></div>
+<style>
+.btfilter { font-size: 14px; text-transform: none; color: var(--main-hl-color); }
+</style>
+<h2 class="pagetitle" style="padding: 0">Tune</h2>
+<div class="navigation">
+    <div class="navitem" data-target="group_eq">eq</div>
+    <div class="navitem" data-target="group_bt">bluetooth</div>
+    <div class="navitem" data-target="group_wifiout">wifi</div>
+</div>
+<div id="settingswrap">
+    <div id="settingscontent">
+
+        <a name="eq"></a>
+        <section id="group_eq">
+            <div class="title"><span>equalizer</span></div>
+            <div class="flex-row">
+                <div class="inputwrap">
+                    <span class="inputtitle">bass</span>
+                    <span class="inputinfo" id="slbassinfo">0</span>
+                    <input type="range" id="bass" data-slaveid="slbassinfo" data-command="bass" min="-6" max="6" value="0">
+                </div>
+            </div>
+            <div class="flex-row">
+                <div class="inputwrap">
+                    <span class="inputtitle">middle</span>
+                    <span class="inputinfo" id="slmiddleinfo">0</span>
+                    <input type="range" id="middle" data-slaveid="slmiddleinfo" data-command="middle" min="-6" max="6" value="0">
+                </div>
+            </div>
+            <div class="flex-row">
+                <div class="inputwrap">
+                    <span class="inputtitle">trebble</span>
+                    <span class="inputinfo" id="sltrebbleinfo">0</span>
+                    <input type="range" id="trebble" data-slaveid="sltrebbleinfo" data-command="trebble" min="-6" max="6" value="0">
+                </div>
+            </div>
+        </section>
+
+        <a name="bt"></a>
+        <section id="group_bt">
+            <div class="title"><span>bluetooth</span></div>
+            <div class="flex-row">
+                <span class="btfilter" id="btfilter"></span>
+            </div>
+            <div class="flex-row">
+                <span class="fb tool local" id="btfout">out (потребители)</span>
+                <span class="fb tool local" id="btfin">in (приёмники)</span>
+            </div>
+            <div id="btsavedlist"></div>
+            <div id="bttoolbar">
+                <div class="btleft">
+                    <span class="fb tool" id="btscanBtn">scan</span>
+                    <span id="btscanStatus"></span>
+                </div>
+                <span class="fb tool" id="btadd">+ add target</span>
+            </div>
+            <ul id="btscanlist"></ul>
+            <div class="hr">&nbsp;</div>
+            <div class="flex-row last">
+                <input id="btfile-upload" type="file" accept=".txt, .csv" hidden />
+                <div class="fb local" data-command="btexport">Export</div>
+                <div class="fb local" data-command="btimport">Import</div>
+                <div class="fb hl local" id="btsavelist">Save</div>
+            </div>
+        </section>
+
+        <a name="wifi"></a>
+        <section id="group_wifiout">
+            <div class="title"><span>wifi out</span></div>
+            <div class="plug" style="padding: 20px 4px; color: var(--main-hl-color); font-size: 16px;">Задел под И14 (WiFi-ретрансляция). Раздел появится после проверки реализуемости в коде прошивки.</div>
+        </section>
+
+    </div>
+</div>
+<div class="fb done" id="routesdone">done</div>
+<div id="copy">powered by <a target="_blank" href="https://github.com/e2002/yoradio/">ёRadio</a><span id="version"></span></div>

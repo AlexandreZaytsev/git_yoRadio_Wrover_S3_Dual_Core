@@ -3,6 +3,10 @@
 #include "../AsyncWebServer/ESPAsyncWebServer.h"
 #define APPEND_GROUP(name) strcat(nsBuf, "\"" name "\",")
 
+// алиса: тег релиза — показывается в подвале страниц через variables.js.
+// Меняй вручную при каждом собранном релизе. Автовариант: __DATE__ (меняется
+// при каждой пересборке — честно, но шумно в кэш-бастинге).
+#define RELEASE_TAG "Сокол тысячелетия · r1 (02.01.2027)"
 
 extern volatile uint32_t g_audioPos;   // кеш позиции файла, обновляет loop()
 extern volatile uint32_t g_audioSize;
@@ -10,7 +14,7 @@ extern volatile uint32_t g_audioTime;
 extern volatile uint32_t g_audioDur;
 
 
-enum requestType_e : uint8_t  { PLAYLIST=1, STATION=2, STATIONNAME=3, ITEM=4, TITLE=5, VOLUME=6, NRSSI=7, BITRATE=8, MODE=9, EQUALIZER=10, BALANCE=11, PLAYLISTSAVED=12, STARTUP=13, GETINDEX=14, GETACTIVE=15, GETSYSTEM=16, GETSCREEN=17, GETTIMEZONE=18, GETWEATHER=19, GETCONTROLS=20, DSPON=21, SDPOS=22, SDLEN=23, SDSNUFFLE=24, SDINIT=25, GETPLAYERMODE=26, CHANGEMODE=27, ROUTE=28  };
+enum requestType_e : uint8_t  { PLAYLIST=1, STATION=2, STATIONNAME=3, ITEM=4, TITLE=5, VOLUME=6, NRSSI=7, BITRATE=8, MODE=9, EQUALIZER=10, BALANCE=11, PLAYLISTSAVED=12, STARTUP=13, GETINDEX=14, GETACTIVE=15, GETSYSTEM=16, GETSCREEN=17, GETTIMEZONE=18, GETWEATHER=19, GETCONTROLS=20, DSPON=21, SDPOS=22, SDLEN=23, SDSNUFFLE=24, SDINIT=25, GETPLAYERMODE=26, CHANGEMODE=27, ROUTE=28, MUTE=29   };
 //enum import_e      : uint8_t  { IMDONE=0, IMPL=1, IMWIFI=2 };
 enum import_e      : uint8_t  { IMDONE=0, IMPL=1, IMWIFI=2, IMBT=3 };  // алиса (Б1): импорт bt.csv
 
@@ -60,7 +64,7 @@ input[type=text],input[type=password]{width:170px;background:#272727;color:#e3d2
 <script>
 document.wifiform.action = `/${formAction}`;
 if(playMode=='player') document.getElementById("wupload").classList.add("hidden");
-document.getElementById("version").innerHTML=` | v${yoVersion}`;
+document.getElementById("version").innerHTML=` | v${yoVersion}${(typeof yoBuild!=="undefined"&&yoBuild)?" · "+yoBuild:""}`;
 </script>
 </html>
 )";

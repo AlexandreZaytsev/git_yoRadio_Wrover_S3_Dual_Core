@@ -470,6 +470,9 @@ void Player::stepVol(bool up) {
 // (Альтернатива — жёсткое отсечение: map(..., 0, 254), тогда движение ручки выше
 // MAX_VOL не меняет звук. Для смены варианта править аргумент функции map().)
 uint8_t Player::volToI2S(uint8_t volume) {
+
+  if (audioroute::muted()) return 0;   // алиса: мьют — кодек молчит, конфиг не трогается
+
   int vol = map(volume, 0, 254 - config.station.ovol * 3, 0, MAX_VOL);
   if (vol > MAX_VOL) vol = MAX_VOL;   // реальный потолок
   if (vol < 0) vol = 0;

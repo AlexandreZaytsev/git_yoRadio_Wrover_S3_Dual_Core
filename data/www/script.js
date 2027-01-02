@@ -4,6 +4,8 @@ var bigplaylist = false;
 const query = window.location.search;
 const params = new URLSearchParams(query);
 const yoTitle = 'ёRadio';
+
+
 let audiopreview=null;
 if(params.size>0){
   if(params.has('host')) hostname=params.get('host');
@@ -15,10 +17,18 @@ var loaded = false;
 var currentItem = 0;
 var playlistmod = new Date().getTime();
 
+var tuneRole = '';   // алиса: фильтр BT-целей на странице маршрутов ('' = out, 'in' = входные)
+
 window.addEventListener('load', onLoad);
 
 function loadCSS(href){ const link = document.createElement("link"); link.rel = "stylesheet"; link.href = href; document.head.appendChild(link); }
 function loadJS(src, callback){ const script = document.createElement("script"); script.src = src; script.type = "text/javascript"; script.async = true; script.onload = callback; document.head.appendChild(script); }
+
+// алиса: подвал — версия прошивки + тег релиза из variables.js
+function setVersionText(){
+  const el = getId("version");
+  if(el) el.innerText = ` | v${yoVersion}` + (window.yoBuild ? ` · ${yoBuild}` : '');
+}
 
 function initWebSocket() {
   clearTimeout(wstimeout);
@@ -62,10 +72,13 @@ function secondToTime(seconds){
     return new Date(seconds * 1000).toISOString().substring(14, 19);
   }
 }
+
 function showById(show,hide){
-  show.forEach(item=>{ getId(item).classList.remove('hidden'); });
-  hide.forEach(item=>{ getId(item).classList.add('hidden'); });
+  show.forEach(item=>{ const el = getId(item); if(el) el.classList.remove('hidden'); });
+  hide.forEach(item=>{ const el = getId(item); if(el) el.classList.add('hidden'); });
 }
+
+
 function onMessage(event) {
   try{
     const data = JSON.parse(escapeData(event.data));
@@ -90,20 +103,32 @@ function onMessage(event) {
       classEach('modeitem', function(el){ el.classList.add('hidden') });
       if(modesd) showById(['modesd', 'sdsvg'],['plsvg']); else showById(['modeweb','plsvg','bitinfo'],['sdsvg','snuffle']);
       showById(['volslider'],['sdslider']);
-      getId('toggleplaylist').classList.remove('active');
+      
+      //getId('toggleplaylist').classList.remove('active');
+        const tp = getId('toggleplaylist');
+        if(tp) tp.classList.remove('active');
+
+
       setPlaylistMod();
       generatePlaylist(`http://${hostname}/data/playlist.csv`+"?"+playlistmod);
       return;
     }
+/*
     if(typeof data.sdinit !== 'undefined') {
       if(data.sdinit==1) {
         getId('playernav').classList.add("sd");
-        getId('volmbutton').classList.add("hidden");
+       // getId('volmbutton').classList.add("hidden");
       }else{
         getId('playernav').classList.remove("sd");
-        getId('volmbutton').classList.remove("hidden");
+       // getId('volmbutton').classList.remove("hidden");
       }
     }
+*/
+if(typeof data.sdinit !== 'undefined') {
+      const pn = getId('playernav');
+      if(pn) pn.classList.toggle("sd", data.sdinit==1);
+    }
+
     if(typeof data.sdpos !== 'undefined' && getId("sdpos")){
       if(data.sdtpos==0 && data.sdtend==0){
         getId("sdposvalscurrent").innerHTML="00:00";
@@ -123,14 +148,20 @@ function onMessage(event) {
       getId("sdpos").attr('max',data.sdmax); 
       return;
     }
-    if(typeof data.snuffle!== 'undefined'){
-      if(data.snuffle==1){
-        getId("snuffle").classList.add("active");
-      }else{
-        getId("snuffle").classList.remove("active");
-      }
+
+        if(typeof data.snuffle!== 'undefined'){
+      const sf = getId("snuffle");
+      if(sf) sf.classList.toggle("checked", data.snuffle==1);
       return;
     }
+
+
+    if(typeof data.mute !== 'undefined'){
+      const mb = getId('mutebutton');
+      if(mb) mb.classList.toggle('active', data.mute==1);
+      return;
+    }
+
 
  /*алиса: маршруты аудио (этап 9, шаг 3)*/
     if(typeof data.route !== 'undefined'){
@@ -223,7 +254,12 @@ function onMessage(event) {
     }else{
       if(typeof data.current !== 'undefined') { setCurrentItem(data.current); return; }
       if(typeof data.file !== 'undefined') { setPlaylistMod(); generatePlaylist(data.file+"?"+playlistmod); websocket.send('submitplaylistdone=1'); return; }
-      if(typeof data.act !== 'undefined'){ data.act.forEach(showclass=> { classEach(showclass, function(el) { el.classList.remove("hidden"); }); }); return; }
+      
+      //if(typeof data.act !== 'undefined'){ data.act.forEach(showclass=> { classEach(showclass, function(el) { el.classList.remove("hidden"); }); }); return; }
+      if(typeof data.act !== 'undefined'){ data.act.forEach(showclass=> { classEach(showclass, function(el) { el.classList.remove("hidden"); }); }); if(getId('settingscontent')) anchorRefresh(); return; }
+
+      
+      
       if(typeof data.mdns !== 'undefined'){
         const rhost = (hostname==`${data.mdns}.local`)?data.ipaddr:`${data.mdns}.local`;
         getId("radiolink").innerHTML=`<a href="http://${rhost}/settings.html">http://${rhost}/</a>`;
@@ -309,6 +345,7 @@ function setupElement(id,value){
 function setCurrentItem(item){
   currentItem=item;
   const playlist = getId("playlist");
+  if(!playlist) return;               // алиса: страница без плейлиста — только запомнить номер
   let topPos = 0, lih = 0;
   playlist.querySelectorAll('li').forEach((item, index)=>{ item.attr('class','play'); if(index+1==currentItem){ item.classList.add("active"); topPos = item.offsetTop; lih = item.offsetHeight; } });
   playlist.scrollTo({ top: (topPos-playlist.offsetHeight/2+lih/2), left: 0, behavior: 'smooth' });
@@ -344,12 +381,22 @@ function handlePlaylistData(fileData) {
       html += li;
     }
   }
+
   ul.innerHTML=html;
   setCurrentItem(currentItem);
-  if(!modesd) initPLEditor();
+  initPLEditor();
+  const saveBtn = document.querySelector('#pleditor .fb[data-command="plsubmit"]');
+  if(saveBtn) saveBtn.classList.toggle('hidden', modesd);
+
+
+  const snufBtn = getId('snuffle');
+  if(snufBtn) snufBtn.classList.toggle('hidden', !modesd);
+
   bigplaylist = false;
 }
 function generatePlaylist(path){
+  if(!getId('playlist')) return;      // алиса: на этой странице плейлиста нет
+
   path = path.replace(/:\/\/.+?\//, `://${hostname}/`);
   getId('playlist').innerHTML='<div id="progress"><span id="loader"></span></div>';
   bigplaylist = true;
@@ -441,23 +488,41 @@ function toggleTarget(el, id){
     getId('previewinfo').innerHTML='';
   }
   if(target){
+/*
     if(id=='pleditorwrap' && modesd) {
       getId('sdslider').classList.toggle('hidden');
       getId('volslider').classList.toggle('hidden');
       getId('bitinfo').classList.toggle('hidden');
       getId('snuffle').classList.toggle('hidden');
     }else target.classList.toggle("hidden");
-    getId(target.dataset.target).classList.toggle("active");
+*/
+    target.classList.toggle("hidden");
+
+    const trg = getId(target.dataset.target);
+    if(trg) trg.classList.toggle("active");
   }
 }
+
+
+
 function checkboxClick(cb, command){
   cb.classList.toggle("checked");
   websocket.send(`${command}=${cb.classList.contains("checked")?1:0}`);
 }
+
+/*
 function sliderInput(sl, command){
   websocket.send(`${command}=${sl.value}`);
   fillSlider(sl);
 }
+*/
+
+function sliderInput(sl, command){
+  websocket.send(`${command}=${sl.value}`);
+  fillSlider(sl);
+  if(command=='volume'){ const mb = getId('mutebutton'); if(mb) mb.classList.remove('active'); }
+}
+
 
 
 function getWiFi(path){
@@ -813,10 +878,12 @@ function btRowHTML(mac, name, label, role, active){
   </div>`;
 }
 
+
 function wireBtRows(){
   document.querySelectorAll('#btsavedlist .delwifi').forEach(function(el){
     el.onclick = function(){ el.closest('.credential').remove(); };
   });
+
  /*
   document.querySelectorAll('#btsavedlist .btconn').forEach(function(el){
     el.onclick = function(){ btConnectRow(el.closest('.credential')); };
@@ -836,19 +903,42 @@ function wireBtRows(){
   });
 }
 
+/*
+// алиса: tune — клик по цели выбирает её рабочей; редактирования здесь нет
+function wireBtTune(){
+  document.querySelectorAll('#btsavedlist .credential').forEach(function(row){
+    row.onclick = function(){
+      if(row.dataset.role === 'in'){ btScanStatus('входная цель выбирается подключением устройства'); return; }
+      document.querySelectorAll('#btsavedlist .credential').forEach(function(r){ r.classList.remove('current'); });
+      row.classList.add('current');
+      const nm = row.querySelector('.btname').textContent.replace(/\|/g,' ').replace(/\t/g,' ').trim();
+      websocket.send(`btconn=${row.dataset.mac}|${nm}||`);
+      btScanStatus('подключаю: ' + (nm || row.dataset.mac));
+    };
+  });
+}
+*/
+
+
 // поток с сервера: копим записи, рендерим по маркеру конца
 function btItemAdd(item){ btSaved.push(item); }
+
 function btListDone(){
   const list = getId('btsavedlist');
   if(!list) return;
+  const onRoutes = window.location.pathname === '/routes.html';
   let html = '';
   btSaved.forEach(function(t){
-    html += btRowHTML(t.mac || '', t.name || '', t.label || '', t.role || '', !!t.active);
+    const r = t.role || '';
+    if(onRoutes && tuneRole === 'in' && r !== 'in') return;   // показываем только приёмники
+    if(onRoutes && tuneRole === ''  && r === 'in') return;    // только потребители
+    html += btRowHTML(t.mac || '', t.name || '', t.label || '', r, !!t.active);
   });
   btSaved = [];
   list.innerHTML = html;
   wireBtRows();
 }
+
 
 function btAddRow(){
   const list = getId('btsavedlist');
@@ -1006,6 +1096,7 @@ function btConnState(ok){
 }
 
 
+
 // ============================================================
 // алиса (И8): быстрые кнопки вход/выход в шапке плеера.
 // Кнопки — чистые переключатели, значения маршрута показывает
@@ -1051,15 +1142,14 @@ function quickOut(){
 
 // алиса (И12): тап по бейджу источника — навигация, не переключение
 function badgeTapSource(){
-  if(routeState.source === 2){ window.location.href = `http://${hostname}/settings.html`; return; }  // BT-приём -> настройки
-  toggleTarget(0, 'pleditorwrap');          // RD/SD -> редактор плейлиста
+  if(routeState.source === 2){ window.location.href = `http://${hostname}/routes.html?role=in#bt`; return; } // BT-in
+  toggleTarget(0, 'pleditorwrap');          // RD/SD -> pleditor (без изменений)
+}
+function badgeTapSink(){
+  if(routeState.sink === 1){ window.location.href = `http://${hostname}/routes.html#bt`; return; } // BT_OUT
+  window.location.href = `http://${hostname}/routes.html#eq`;                                     // LOCAL
 }
 
-function badgeTapSink(){
-  if(routeState.sink === 1){ window.location.href = `http://${hostname}/settings.html`; return; }    // BT_OUT -> настройки (цели)
-  const eb = getId('eqalbutton');           // LOC -> эквалайзер
-  if(eb) toggleTarget(eb, 'equalizerbg');
-}
 
 
 
@@ -1068,7 +1158,7 @@ function badgeTapSink(){
 
 const BG_SRC  = ['RD', 'SD', 'BT'];
 //const BG_SINK = ['LOCAL', 'BT OUT'];
-const BG_SINK = ['LOCAL', 'BT'];
+const BG_SINK = ['LOCAL', 'BT', 'WIFI'];
 
 function bgFlash(el){
   el.classList.remove('flash');
@@ -1101,6 +1191,35 @@ function wireBtPanel(){
   const btf = getId("btfile-upload"); if(btf) btf.addEventListener("change", btImportFile);
 }
 
+// алиса: якорь = окно. Один блок на экране, навигация — переключатель.
+function applyAnchor(secId){
+  document.querySelectorAll('#settingscontent section').forEach(function(s){ s.classList.add('hidden'); });
+  const sec = getId(secId);
+  if(sec) sec.classList.remove('hidden');
+  document.querySelectorAll('.navitem').forEach(function(n){ n.classList.toggle('active', n.dataset.target === secId); });
+  window.scrollTo({ top: 0 });
+}
+function anchorRefresh(){
+  const nav = document.querySelector('.navitem.active');
+  if(nav) applyAnchor(nav.dataset.target);
+}
+
+/*
+function wireRoutesPanel(){
+  const fo = getId('btfout'), fi = getId('btfin'), ft = getId('btfilter');
+  const setF = function(role){
+    tuneRole = role;
+    if(fo) fo.classList.toggle('on', role === '');
+    if(fi) fi.classList.toggle('on', role === 'in');
+    if(ft) ft.textContent = role === 'in' ? 'фильтр: приёмники (in)' : 'фильтр: потребители (out)';
+    btListFetched = false;
+    btMaybeFetch();
+  };
+  if(fo) fo.onclick = function(){ setF(''); };
+  if(fi) fi.onclick = function(){ setF('in'); };
+  setF(tuneRole);
+}
+*/
 
 function playItem(target){
   const item = target.attr('attr-id');
@@ -1119,11 +1238,9 @@ function changeMode(el){
   else getId('modeweb').classList.remove('hidden');
   websocket.send("newmode="+(cmd=="web"?0:1));
 }
-function toggleSnuffle(){
-  let el = getId('snuffle');
-  el.classList.toggle('active');
-  websocket.send("snuffle="+el.classList.contains('active'));
-}
+
+
+
 function previewInfo(text, url='', error=false){
   const previewinfo=getId('previewinfo');
   previewinfo.classList.remove('error');
@@ -1147,6 +1264,7 @@ function playPreview(root) {
   audiopreview.addEventListener("canplay", onCanPlay, { once: true });
   audiopreview.addEventListener("error", onError, { once: true });
 }
+
 function continueLoading(mode){
   if(typeof mode === 'undefined') return;
   if(mode=="player"){
@@ -1167,7 +1285,9 @@ function continueLoading(mode){
           hideSpinner();
           audiopreview=getId('audiopreview');
         });
-        getId("version").innerText=` | v${yoVersion}`;
+        //getId("version").innerText=` | v${yoVersion}`;
+        setVersionText();
+
         document.querySelectorAll('input[type="range"]').forEach(sl => { fillSlider(sl); });
         websocket.send('getindex=1');
         //generatePlaylist(`http://${hostname}/data/playlist.csv`+"?"+new Date().getTime());
@@ -1185,7 +1305,9 @@ function continueLoading(mode){
           getId('logo').innerHTML = svg;
           hideSpinner();
         });
-        getId("version").innerText=` | v${yoVersion}`;
+        //getId("version").innerText=` | v${yoVersion}`;
+        setVersionText();
+
         document.querySelectorAll('input[type="range"]').forEach(sl => { fillSlider(sl); });
         websocket.send('getsystem=1');
         websocket.send('getscreen=1');
@@ -1201,6 +1323,9 @@ function continueLoading(mode){
         if(typeof websocket !== 'undefined' && websocket && websocket.readyState === 1)
           websocket.send('getbtscan=1');
         wireBtPanel();
+
+        const firstNav = document.querySelector('.navitem');
+        if(firstNav) applyAnchor(firstNav.dataset.target);
         
         /*алиса: страница настроек открыта — просим прошивку поставить паузу*/
         websocket.send('setts=OPEN');
@@ -1220,7 +1345,9 @@ function continueLoading(mode){
           getId('logo').innerHTML = svg;
           hideSpinner();
         });
-        getId("version").innerText=` | v${yoVersion}`;
+        //getId("version").innerText=` | v${yoVersion}`;
+        setVersionText();    
+
       });
     }
     if(pathname=='/ir.html'){
@@ -1235,24 +1362,35 @@ function continueLoading(mode){
             hideSpinner();
           });
         });
-        getId("version").innerText=` | v${yoVersion}`;
+        //getId("version").innerText=` | v${yoVersion}`;
+        setVersionText();
       });
     }
 
-/*
-    if(pathname=='/routes.html'){
-      document.title = `${yoTitle} - Маршруты`;
-      fetch(`routes.html?${yoVersion}`).then(response => response.text()).then(rtcontent => {
-        getId('content').innerHTML = rtcontent;
-        loadJS(`routes.js?${yoVersion}`);
-        const logoEl = getId('logo');
-        if(logoEl) fetch('logo.svg').then(r=>r.text()).then(svg=>{ logoEl.innerHTML = svg; hideSpinner(); });
-        const verEl = getId('version');
-        if(verEl) verEl.innerText = ` | v${yoVersion}`;
-        if(typeof websocket !== 'undefined' && websocket && websocket.readyState===1) websocket.send('getroute=1');
-      });
-    }
-*/
+if(pathname=='/routes.html'){
+  document.title = `${yoTitle} - Tune`;
+  tuneRole = (new URLSearchParams(window.location.search).get('role') || '').toLowerCase();
+  fetch(`routesfrm.html?${yoVersion}`).then(response => response.text()).then(rtcontent => {
+    getId('content').classList.add('idx');
+    getId('content').innerHTML = rtcontent;
+    fetch('logo.svg').then(response => response.text()).then(svg => {
+      getId('logo').innerHTML = svg;
+      hideSpinner();
+    });
+    setVersionText();
+    document.querySelectorAll('input[type="range"]').forEach(sl => { fillSlider(sl); });
+    const h = (window.location.hash || '#bt').slice(1);
+    applyAnchor({ eq: 'group_eq', bt: 'group_bt', wifi: 'group_wifiout' }[h] || 'group_bt');
+    btListFetched = false;
+    btMaybeFetch();
+    websocket.send('getindex=1');
+    websocket.send('setts=OPEN');
+    window.addEventListener('pagehide', function(){
+      if(websocket && websocket.readyState===1) websocket.send('setts=CLOSE');
+    });
+  });
+}
+
 
         // алиса (И13): ветка routes.html удалена — BT теперь на странице настроек
 
@@ -1268,7 +1406,9 @@ function continueLoading(mode){
         getId('logo').innerHTML = svg;
         hideSpinner();
       });
-      getId("version").innerText=` | v${yoVersion}`;
+      //getId("version").innerText=` | v${yoVersion}`;
+      setVersionText();
+
       getWiFi(`http://${hostname}/data/wifi.csv`+"?"+new Date().getTime());
       websocket.send('getactive=1');
 
@@ -1291,7 +1431,14 @@ function continueLoading(mode){
     if(target.classList.contains("knob")) target = target.parentElement;
     if(target.classList.contains("snfknob")) target = target.parentElement;
     if(target.parentElement.classList.contains("play")){ playItem(target.parentElement); return; }
-    if(target.classList.contains("navitem")) { getId(target.dataset.target).scrollIntoView({ behavior: 'smooth' }); return; }
+    
+    //if(target.classList.contains("navitem")) { getId(target.dataset.target).scrollIntoView({ behavior: 'smooth' }); return; }
+    if(target.classList.contains("navitem")) {
+      if(getId('settingscontent')){ applyAnchor(target.dataset.target); return; }
+      getId(target.dataset.target).scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+
     if(target.classList.contains("reset")) { websocket.send("reset="+target.dataset.name); return; }
     if(target.classList.contains("done")) { window.location.href=`http://${hostname}/`; return; }
     if(target.id == "wifiadd") { wifiAddRow(); return; }
@@ -1334,6 +1481,29 @@ function continueLoading(mode){
 //case "qsink": quickSink(); break;
           case "qin": quickIn(); break;
           case "qout": quickOut(); break;
+/*
+case "mute": {
+            const v = Number(getId('volume').value) || 0;
+            if(v > 0){
+              window.muteVol = v;
+              websocket.send('volume=0');
+              target.classList.add('active');
+            }else{
+              websocket.send('volume=' + (window.muteVol || 196));
+              target.classList.remove('active');
+            }
+            break;
+          }
+*/
+          case "mute": {
+            const mb = getId('mutebutton');
+            const now = mb.classList.contains('active');
+            websocket.send('mute=' + (now ? 0 : 1));
+            mb.classList.toggle('active', !now);
+            break;
+          }
+
+
 
 
           case "bgsrc": badgeTapSource(); break;
@@ -1346,7 +1516,8 @@ function continueLoading(mode){
           case "wifiupload": websocket.send("wifireboot=1"); submitWiFi(); break;
          case "wifisave": submitWiFiLive(); break;
 
-/*         
+
+   /*         
           case "btsave":
             //алиса: "имя|лейбл"; '|' в значениях запрещаем на клиенте — это разделитель
             websocket.send(`setbt=${getId("btname").value.replace(/\|/g," ")}|${getId("btlabel").value.replace(/\|/g," ")}`);
@@ -1357,7 +1528,7 @@ function continueLoading(mode){
           case "reboot": websocket.send("reboot=1"); rebootSystem('Rebooting...'); break;
           case "format": websocket.send("format=1"); rebootSystem('Format SPIFFS. Rebooting...'); break;
           case "reset":  websocket.send("reset=1");  rebootSystem('Reset settings. Rebooting...'); break;
-          case "snuffle": toggleSnuffle(); break;
+
           case "rebootmdns": websocket.send(`mdnsname=${getId('mdns').value}`); websocket.send("rebootmdns=1"); break;
           default: break;
         }

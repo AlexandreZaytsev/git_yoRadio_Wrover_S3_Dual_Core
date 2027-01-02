@@ -51,6 +51,26 @@ static uint8_t  s_tries   = 0;   // reconcile: счётчик попыток (с
 static AudioSource s_fallbackSrc = AudioSource::RADIO;
 
 
+// алиса: программный мьют. Громкость конфига не трогаем — кодек глушится
+// через Player::volToI2S(), поэтому флаг переживает старт трека и любые
+// переустановки громкости, а статус/слайдер продолжают показывать реальное значение.
+static bool s_muted = false;
+
+bool setMuted(bool m) {
+  if (s_muted == m) return true;
+  s_muted = m;
+  // переустановка громкости кодека: при мьюте volToI2S даст 0,
+  // при снятии вернёт громкость из конфига. Идём через очередь плеера.
+  player.sendCommand({PR_VOL, config.store.volume});
+  return true;
+}
+
+bool muted() { return s_muted; }
+
+
+
+
+
 /* ---------- (2) доступность источников/потребителей ---------- */
 
 /*

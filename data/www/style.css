@@ -11,12 +11,8 @@ h2.pagetitle { line-height: 48px; margin: 5px 0 5px 0 }
 #progress { position: absolute; z-index: 1000; background: var(--main-bg-color); opacity: 0.8; left: 0; right: 0; bottom: 0; top: 0; display: flex; align-items: center; justify-content: center; }
 #loader { width: 8vmin; height: 8vmin; border: 1vmin solid var(--accent-color); border-bottom-color: transparent; border-radius: 50%; display: inline-block; box-sizing: border-box; animation: spinner 1s linear infinite; }
 /* ---logo--- */
-#logo { flex: 1; display: flex; justify-content: center; height: 86px; box-sizing: border-box; }
-#logo svg { width:130px; height: 86px; }
-#logo.ls { margin: 10px 0 0 0; flex: 0; }
-#logo.ls svg { width:100px; height: auto; }
-path#yo { fill: var(--logo); fill: url(#logo-gradient) #fff; stroke: var(--logo); }
-path#radio { fill: var(--logo-red); stroke: var(--logo-red); stroke-width: 0.3px; filter: drop-shadow(1px 1px 0.8px rgba(0, 0, 0, .5)); }
+/* алиса: растровый лого больше не нужен — есть типографика #logolabel */
+#logo { display: none; }
 /* ---eof logo--- */
 /* ---inputs--- */
 input[type=text], input[type=password], input[type=number], input[type=time], input[type=datetime-local]{
@@ -57,7 +53,6 @@ input[type=range] {
 #content.upd { padding: 30px; min-width: 580px; }
 #playerwrap #modeplaying { display: none; }
 #playerwrap { max-width: 440px; height: 100%; padding: 20px 20px 0 20px; margin: 0 auto; display: flex; flex-direction: column; }
-#logow { display: flex; align-items: center;}
 #copy { text-align: center; padding-top: 14px; font-size: 14px; }
 /* ---playing controls--- */
 .fb:active, .gb:active { position: relative; top: 2px; }
@@ -74,23 +69,27 @@ input[type=range] {
 /* ---eof playing controls--- */
 #nameset { text-transform: uppercase; font-weight: bold; font-size: 22px; min-height: 26px; color: var(--accent-color); margin: 20px 0 8px 0; text-align: center; user-select: text; }
 #meta { text-transform: uppercase; font-size: 16px; min-height: 19px; margin-bottom: 14px; text-align: center; color: var(--main-hl-color); user-select: text;}
-#playernav { display: flex; justify-content: space-between; }
-#equalizerwrap { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; }
-#equalizerbg { position: absolute; left: -20px; right: -20px; bottom: 0; top: 2px; background: rgba(0, 0, 0, 0.1); backdrop-filter: blur(1px); z-index: 7; }
-#eqalbutton { position: relative; }
-#equalizer { padding: 14px 34px; background: var(--main-bg-color); box-shadow: var(--main-bg-color) 0 10px 20px; margin: 0; }
-#equalizer li { margin-bottom: 10px; color: var(--main-hl-color); }
-.eqinfo, .inputinfo { float: right; }
+
+/*
+#playernav { display: flex; justify-content: center; gap: 30px; width: 75%; margin: 0 auto; }
+*/
+/* алиса: ряд навигации — 6 кнопок на всю ширину, без сжатия в бублики */
+#playernav {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+}
+#playernav .gb { flex: 0 0 auto; }
+
+
+#equalizerwrap { display: flex; flex: 1; flex-direction: column; align-items: center; }
+.inputinfo { float: right; }
 #volslider, #sdslider{ width: 440px; margin: 26px -20px 0 -20px; }
 #sdslider { margin-top: 0; }
 #snuffle { height: 22px; border: solid 2px var(--accent-color); background: var(--odd-bg-color); border-radius: 14px; cursor: pointer; min-width: 100px; display: flex; justify-content: center; }
 #snuffle svg { fill: var(--accent-color); width: 22px; }
 #snuffle.active { background: var(--accent-dark); }
 #snuffle.active svg { fill: var(--main-bg-color); }
-#playernav .modeweb { display: flex; }
-#playernav.sd .modeweb { display: none; }
-#playernav .modeitem { display: none; }
-#playernav.sd .modeitem { display: flex; }
 #sdposvals { display: flex; justify-content: space-between; height: 26px; align-items: end; padding: 0 8px; position: relative; }
 #info { display: flex; width: 100%; height: 22px; justify-content: space-around; align-items: center; font-size: 14px; margin: 10px 0; color: var(--main-hl-color); }
 #bitinfo { opacity: 0; min-width: 100px;}
@@ -212,7 +211,6 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
 @-webkit-keyframes spinner { 0% { transform: rotate(0deg);  } 100% { transform: rotate(360deg); } }
 
 @media screen and (max-width: 480px) {
-  /*#volslider, #sdslider { width: 100%; margin: 22px 0 0 0; height: 25px; }*/
   #volslider, #sdslider { width: 100%; }
   #settingscontent, #settingsdone, .navigation { zoom: 0.7; -moz-transform: scale(0.7); }
 }
@@ -250,13 +248,13 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
    ============================================================ */
 
 /* --- единая ширина рядов: 440 = 400 контента + вынос в паддинг --- */
-#logow, #playernav, #volslider, #sdslider, #playlist, #midrow {
+#logow, #volslider, #sdslider, #playlist, #midrow {
   width: 440px;
   margin-left: -20px;
   margin-right: -20px;
 }
 @media screen and (max-width: 480px) {
-  #logow, #playernav, #volslider, #sdslider, #playlist, #midrow {
+  #logow, #volslider, #sdslider, #playlist, #midrow {
     width: 100%;
     margin-left: 0;
     margin-right: 0;
@@ -270,9 +268,6 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
   grid-template-columns: 72px 1fr 72px;
   gap: 8px;
   align-items: center;
-  width: 440px;
-  margin-left: -20px;
-  margin-right: -20px;
 }
 #logocenter { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 #logogroup { display: flex; align-items: center; gap: 8px; }
@@ -361,22 +356,13 @@ section .reset:hover svg.fill{ fill: var(--main-bg-color); }
   #logow, #midrow { grid-template-columns: 48px 1fr 48px; }
 }
 
-#nameset, #meta {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;  /* длинное имя обрежется с многоточием */
-}
-#midrow .badge {
-  flex: 0 0 auto;          /* бейджи не сжимаются, всегда видны целиком */
-}
+/* алиса: бейдж роли BT-цели — in/out виден текстом */
+.btag { font-size: 12px; text-transform: none; color: var(--main-hl-color); border: 1px solid var(--main-hl-color); border-radius: 10px; padding: 0 10px; line-height: 22px; align-self: center; white-space: nowrap; }
 
-/* алиса: растровый лого больше не нужен — есть типографика #logolabel */
-#logo { display: none; }
+/* алиса: фильтр tune — активная кнопка горит, вторая приглушена */
+#btfout, #btfin { opacity: .45; }
+#btfout.on, #btfin.on { opacity: 1; }
 
-/* алиса (И8): имя версии в подвале плеера */
-#copy::after {
-  content: " · Сокол тысячелетия";
-  font-family: Georgia, "Times New Roman", serif;
-  font-style: italic;
-  color: var(--accent-color);
-}
+/* алиса: активный якорь в строке навигации */
+.navitem { opacity: .55; }
+.navitem.active { opacity: 1; }
